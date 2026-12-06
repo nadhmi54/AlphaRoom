@@ -1,0 +1,280 @@
+.tav {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ar-line);
+}
+
+.tav-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tav-title,
+.tav h5 {
+  margin: 0;
+}
+
+.tav h5 {
+  font-size: 0.9rem;
+}
+
+.tav-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.tav-tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ar-accent);
+}
+
+.tav-tag--soft {
+  border: 1px solid var(--ar-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  color: var(--ar-text-dim);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.tav-summary {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ar-accent-line);
+  border-radius: var(--ar-radius-sm);
+  background: var(--ar-surface);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.tav-summary.is-concentrated {
+  border-left-color: var(--ar-down);
+  background: var(--ar-down-soft);
+}
+
+.tav-summary.is-balanced {
+  border-left-color: var(--ar-up);
+  background: var(--ar-up-soft);
+}
+
+.tav-note,
+.tav-error,
+.tav-warn {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ar-text-dim);
+}
+
+.tav-error {
+  color: var(--ar-down);
+}
+
+.tav-warn {
+  color: var(--ar-warn);
+}
+
+.tav-table-wrap {
+  overflow-x: auto;
+}
+
+.tav-table,
+.tav-legs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tav-table th,
+.tav-table td,
+.tav-legs th,
+.tav-legs td {
+  padding: 8px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--ar-line);
+  white-space: nowrap;
+}
+
+.tav-table thead th,
+.tav-legs thead th {
+  color: var(--ar-text-dim);
+  font-weight: 500;
+  font-size: 0.74rem;
+}
+
+.tav-table th:first-child,
+.tav-table td:first-child,
+.tav-legs th:first-child,
+.tav-legs td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.tav-table tbody th {
+  font-weight: 600;
+}
+
+.tav-table small,
+.tav-assets small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.7rem;
+  color: var(--ar-text-faint);
+}
+
+.ta-gap.is-ok {
+  color: var(--ar-up);
+}
+
+.ta-gap.is-warn {
+  color: var(--ar-down);
+}
+
+.ta-gap.is-info {
+  color: var(--ar-warn);
+}
+
+.tav-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  border: 1px solid var(--ar-line);
+}
+
+.tav-badge.is-ok {
+  color: var(--ar-up);
+  background: var(--ar-up-soft);
+}
+
+.tav-badge.is-warn {
+  color: var(--ar-down);
+  background: var(--ar-down-soft);
+}
+
+.tav-badge.is-info {
+  color: var(--ar-warn);
+}
+
+.tav-assets ul,
+.tav-suggestions ul,
+.tav-details ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tav-assets li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border-radius: var(--ar-radius-sm);
+  background: var(--ar-surface);
+  font-size: 0.85rem;
+}
+
+.tav-assets li > span {
+  flex: 1 1 160px;
+}
+
+.tav-assets li.is-alert {
+  background: var(--ar-down-soft);
+}
+
+.tav-assets li em {
+  flex: 1 1 100%;
+  font-style: normal;
+  font-size: 0.78rem;
+  color: var(--ar-down);
+}
+
+.tav-suggestion {
+  padding: 10px 12px;
+  border: 1px solid var(--ar-line);
+  border-radius: var(--ar-radius-sm);
+  background: var(--ar-surface);
+}
+
+.tav-suggestion.is-sell {
+  border-left: 3px solid var(--ar-down);
+}
+
+.tav-suggestion.is-buy {
+  border-left: 3px solid var(--ar-up);
+}
+
+.tav-suggestion__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tav-suggestion p {
+  margin: 4px 0 8px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.tav-legs em {
+  font-style: normal;
+  color: var(--ar-text-faint);
+  font-size: 0.72rem;
+}
+
+.tav-risk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-radius: var(--ar-radius-sm);
+  background: var(--ar-accent-soft);
+}
+
+.tav-risk p {
+  margin: 0;
+  flex: 1 1 280px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.tav-risk button {
+  border: 1px solid var(--ar-accent-line);
+  background: transparent;
+  color: var(--ar-accent-strong);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.tav-details {
+  font-size: 0.8rem;
+  color: var(--ar-text-dim);
+}
+
+.tav-details summary {
+  cursor: pointer;
+}
+
+.tav-details p {
+  margin: 8px 0 0;
+}

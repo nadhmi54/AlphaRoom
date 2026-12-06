@@ -327,7 +327,7 @@ export default function LiveMarketPanel({
           ) : series.length < 2 && !loadingSeries ? (
             <div className="lm-chart lm-chart--empty">Données insuffisantes pour afficher la courbe.</div>
           ) : (
-            <LiveChart points={series} showSeconds={range !== "24h"} lines={lines} />
+            <LiveChart points={series} showSeconds={range !== "24h"} lines={lines} resetKey={`${symbol}|${range}`} symbol={symbol} />
           )}
         </div>
 

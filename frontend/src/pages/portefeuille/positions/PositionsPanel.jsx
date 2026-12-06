@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import usePositions from "./usePositions.js";
+import TargetAllocationView from "./TargetAllocationView.jsx";
 import { closePosition } from "../../../services/orderBookService.js";
 import { updatePositionProtection } from "../../../services/positionsService.js";
 import "./PositionsPanel.css";
@@ -283,8 +284,8 @@ const TABS = [
  * `refreshKey` : valeur qui change quand le portefeuille est resynchronisé.
  * `assets` : liste des actifs du marché (noms et unités), optionnelle.
  */
-export default function PositionsPanel({ refreshKey, assets = [], onExecuted }) {
-  const { positions, allocation, loading, error, reload } = usePositions(refreshKey);
+export default function PositionsPanel({ refreshKey, assets = [], onExecuted, onOpenRisk }) {
+  const { positions, allocation, target, targetError, loading, error, reload } = usePositions(refreshKey);
   const [tab, setTab] = useState("open");
   const [busySymbol, setBusySymbol] = useState(null);
   const [closeSymbol, setCloseSymbol] = useState(null);
@@ -431,7 +432,10 @@ export default function PositionsPanel({ refreshKey, assets = [], onExecuted }) 
         ) : tab === "closed" ? (
           <ClosedTable rows={closed} />
         ) : (
-          <AllocationView allocation={allocation} />
+          <>
+            <AllocationView allocation={allocation} />
+            <TargetAllocationView target={target} error={targetError} loading={loading} onOpenRisk={onOpenRisk} />
+          </>
         )}
       </div>
     </section>

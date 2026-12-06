@@ -28,6 +28,10 @@ export class GameRoomAiService {
     return this.ai.shock(profile, roomId, shockId);
   }
 
+  getTechnicalIndicators(roomId: string, profile: Profile, symbol?: string) {
+    return this.ai.indicators(profile, roomId, symbol);
+  }
+
   askTradingCoach(roomId: string, profile: Profile, question: string) {
     return this.ai.askCoach(profile, roomId, question);
   }

@@ -15,6 +15,15 @@ import {
   valuePosition,
 } from './portfolio-math.js';
 import { PriceSource } from './price-source.js';
+import {
+  POCKET_CANDIDATES,
+  POCKETS,
+  TargetConfigError,
+  computeTargetAllocation,
+  resolveTargetConfig,
+  type TargetConfigInput,
+} from './target-allocation.js';
+import { findMarketAsset } from '../trading/market-assets.js';
 
 const CURRENCY = 'USD';
 
@@ -124,6 +133,30 @@ export class PositionsService {
   async getAllocation(ownerId: string) {
     const state = await this.loadState(ownerId);
     return { currency: CURRENCY, ...computeAllocation(state.cash, state.holdings) };
+  }
+
+  /**
+   * Allocation cible vs actuelle par poche (Matières premières / Tech / Pétrole), plafond par actif et
+   * suggestions de rééquilibrage. Lecture seule : aucune suggestion n'est exécutée.
+   */
+  async getTargetAllocation(ownerId: string, params: TargetConfigInput = {}) {
+    let config;
+    try {
+      config = resolveTargetConfig(params);
+    } catch (error) {
+      if (error instanceof TargetConfigError) throw new BadRequestException(error.message);
+      throw error;
+    }
+    const state = await this.loadState(ownerId);
+    // Prix indicatifs des actifs qu'on ne détient pas encore : dernier prix connu, sinon prix du catalogue.
+    const referencePrices = new Map<string, number>();
+    for (const pocket of POCKETS) {
+      for (const symbol of POCKET_CANDIDATES[pocket]) {
+        const price = state.prices.get(symbol) ?? findMarketAsset(symbol)?.price;
+        if (price !== undefined && price > 0) referencePrices.set(symbol, price);
+      }
+    }
+    return { currency: CURRENCY, ...computeTargetAllocation(state.cash, state.holdings, config, { referencePrices }) };
   }
 
   async updateProtection(

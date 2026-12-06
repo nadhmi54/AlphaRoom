@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../services/apiClient.js";
-import { getAllocation, getPositions } from "../../../services/positionsService.js";
+import { getAllocation, getPositions, getTargetAllocation } from "../../../services/positionsService.js";
 
 const describeError = (error) =>
   error instanceof ApiError && error.status === 401
@@ -13,6 +13,9 @@ const describeError = (error) =>
 export default function usePositions(refreshKey) {
   const [positions, setPositions] = useState(null);
   const [allocation, setAllocation] = useState(null);
+  // Allocation cible : chargée à part, pour qu'une erreur ici ne cache jamais les positions.
+  const [target, setTarget] = useState(null);
+  const [targetError, setTargetError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestId = useRef(0);
@@ -34,6 +37,15 @@ export default function usePositions(refreshKey) {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
+    try {
+      const nextTarget = await getTargetAllocation();
+      if (id !== requestId.current) return;
+      setTarget(nextTarget);
+      setTargetError("");
+    } catch (requestError) {
+      if (id !== requestId.current) return;
+      setTargetError(requestError?.message || "Allocation cible indisponible.");
+    }
   }, []);
 
   useEffect(() => {
@@ -44,5 +56,5 @@ export default function usePositions(refreshKey) {
     requestId.current += 1;
   }, []);
 
-  return { positions, allocation, loading, error, reload: load };
+  return { positions, allocation, target, targetError, loading, error, reload: load };
 }

@@ -272,7 +272,9 @@ describe('progression', () => {
       ...row,
       id: 'id-run2',
       run: 2,
-      validatedAt: new Date('2026-12-01T10:00:00Z'),
+      // Toujours APRÈS la validation du premier bilan (faite « maintenant ») : une date fixe finissait par
+      // devenir antérieure à l'horloge réelle et faisait échouer le test.
+      validatedAt: new Date(Date.now() + 86_400_000),
       content: { ...row.content, overall: { ...row.content.overall, score: 3.5 } },
     });
     return ctx;

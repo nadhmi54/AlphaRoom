@@ -3,6 +3,8 @@ import { OrderBookModule } from '../order-book/order-book.module.js';
 import { BinanceRestModule } from './binance-rest.module.js';
 import { MarketDataController } from './market-data.controller.js';
 import { MarketDataService } from './market-data.service.js';
+import { MarketNewsController } from './news/market-news.controller.js';
+import { MarketNewsService } from './news/market-news.service.js';
 
 /**
  * Prix en temps réel : flux Binance / Finnhub, repli simulé quand le marché est
@@ -11,8 +13,8 @@ import { MarketDataService } from './market-data.service.js';
  */
 @Module({
   imports: [OrderBookModule, BinanceRestModule],
-  controllers: [MarketDataController],
-  providers: [MarketDataService],
+  controllers: [MarketDataController, MarketNewsController],
+  providers: [MarketDataService, MarketNewsService],
   exports: [MarketDataService],
 })
 export class MarketDataModule {}

@@ -3,6 +3,7 @@ import type { Profile } from '../../users/profile.entity.js';
 import { AiAnalysisService } from '../analysis/ai-analysis.service.js';
 import { AiCoachService } from '../coach/ai-coach.service.js';
 import { SESSION_DATA_PROVIDER, type SessionDataProvider } from '../contract/session-data-provider.js';
+import { roomIndicators } from '../market/room-indicators.js';
 import { allShocks, describeProjection, projectAfterShock } from '../market/shock-projection.js';
 import { isTeacher, listVisibleSessions, loadSession } from '../sessions/session-access.js';
 import { AiReportsService } from '../storage/ai-reports.service.js';
@@ -62,6 +63,18 @@ export class AiGameRoomService {
       projection,
       text: projection ? describeProjection(projection) : null,
     };
+  }
+
+  /**
+   * Analyse technique de la salle (RSI, SMA, ATR, supports/résistances) sur les prix déjà joués :
+   * aucune fuite du futur du scénario. Réservé aux participants et à l'enseignant.
+   */
+  async indicators(profile: Profile, roomId: string, symbol?: string) {
+    const run = await this.latestRun(profile, roomId);
+    const session = await loadSession(this.sessions, roomId, run);
+    const participant = session.participants.some((p) => p.id === profile.id);
+    if (!participant && !isTeacher(profile)) throw new NotFoundException('Tu ne participes pas à cette séance.');
+    return { role: 'AI Technical Indicators', sessionId: roomId, run, ...roomIndicators(session, symbol) };
   }
 
   /** Trading Coach : réponse construite sur les ordres réels de l'étudiant. */

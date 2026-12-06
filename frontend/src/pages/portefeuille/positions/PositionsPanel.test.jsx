@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PositionsPanel from "./PositionsPanel.jsx";
-import { getAllocation, getPositions } from "../../../services/positionsService.js";
+import { getAllocation, getPositions, getTargetAllocation } from "../../../services/positionsService.js";
 import { ApiError } from "../../../services/apiClient.js";
 import { updatePositionProtection } from "../../../services/positionsService.js";
 import { closePosition } from "../../../services/orderBookService.js";
@@ -9,6 +9,7 @@ import { closePosition } from "../../../services/orderBookService.js";
 vi.mock("../../../services/positionsService.js", () => ({
   getPositions: vi.fn(),
   getAllocation: vi.fn(),
+  getTargetAllocation: vi.fn(),
   updatePositionProtection: vi.fn(),
 }));
 
@@ -76,11 +77,43 @@ const allocationResponse = (overrides = {}) => ({
   ...overrides,
 });
 
+const targetResponse = (overrides = {}) => ({
+  currency: "USD",
+  totalValue: 100000,
+  cashValue: 55000,
+  cashPercent: 55,
+  reservePercent: 10,
+  cashGapPercent: 45,
+  capPercent: 30,
+  tolerancePoints: 2,
+  customTargets: false,
+  status: "rebalance",
+  summary: "Ton portefeuille s'écarte de la cible, surtout sur « Pétrole ».",
+  pockets: [
+    { pocket: "commodities", label: "Matières premières (hors pétrole)", targetPercent: 30, currentPercent: 0, gapPercent: -30, currentValue: 0, targetValue: 30000, deltaValue: 30000, status: "underweight", assets: [] },
+    { pocket: "tech", label: "Actions technologiques", targetPercent: 30, currentPercent: 45, gapPercent: 15, currentValue: 45000, targetValue: 30000, deltaValue: -15000, status: "overweight", assets: [{ symbol: "AAPL", value: 45000, weightPercent: 45 }] },
+    { pocket: "oil", label: "Pétrole", targetPercent: 30, currentPercent: 0, gapPercent: -30, currentValue: 0, targetValue: 30000, deltaValue: 30000, status: "underweight", assets: [] },
+  ],
+  outsidePockets: { value: 0, percent: 0, symbols: [] },
+  assets: [{ symbol: "AAPL", pocket: "tech", value: 45000, weightPercent: 45, capPercent: 30, overCap: true, excessValue: 15000 }],
+  concentratedSymbols: ["AAPL"],
+  suggestions: [
+    { action: "sell", reason: "asset_cap", pocket: "tech", amount: 15000, unallocated: 0, text: "AAPL pèse 45 % du portefeuille, au-dessus du plafond de 30 % : alléger.", legs: [{ symbol: "AAPL", amount: 15000, quantity: 75, price: 200, newPosition: false }] },
+    { action: "buy", reason: "pocket_underweight", pocket: "oil", amount: 30000, unallocated: 0, text: "Pétrole ne représente que 0 % du portefeuille : renforcer.", legs: [{ symbol: "WTI/USD", amount: 30000, quantity: 375, price: 80, newPosition: true }] },
+  ],
+  availableCash: 70000,
+  fundingShortfall: 0,
+  assumptions: ["Règle par défaut : réserve de cash 10 %."],
+  disclaimer: "Cible pédagogique, pas un portefeuille « optimal ».",
+  ...overrides,
+});
+
 describe("PositionsPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getPositions.mockResolvedValue(positionsResponse);
     getAllocation.mockResolvedValue(allocationResponse());
+    getTargetAllocation.mockResolvedValue(targetResponse());
     updatePositionProtection.mockResolvedValue({});
     closePosition.mockResolvedValue({});
   });
@@ -187,5 +220,40 @@ describe("PositionsPanel", () => {
 
     await waitFor(() => expect(closePosition).toHaveBeenCalledWith("AAPL"));
     expect(onExecuted).toHaveBeenCalledOnce();
+  });
+
+  it("onglet Répartition : tableau « Cible vs actuel », plafond par actif et suggestions (sans ordre passé)", async () => {
+    render(<PositionsPanel refreshKey={1} />);
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("tab", { name: "Répartition" }));
+
+    const tech = await screen.findByTestId("target-row-tech");
+    expect(within(tech).getByText(/Actions technologiques/)).toBeInTheDocument();
+    expect(within(tech).getByText("Sur-pondérée")).toBeInTheDocument();
+    expect(within(tech).getByText("+15 pt")).toBeInTheDocument();
+    expect(within(screen.getByTestId("target-row-oil")).getByText("Sous-pondérée")).toBeInTheDocument();
+    expect(screen.getByTestId("target-row-cash")).toHaveTextContent("10 %");
+    expect(screen.getByTestId("asset-cap-AAPL")).toHaveTextContent(/Au-dessus du plafond/);
+    expect(screen.getByText(/Aucun ordre n’est passé/)).toBeInTheDocument();
+    expect(screen.getByText(/nouvelle ligne/)).toBeInTheDocument();
+    expect(closePosition).not.toHaveBeenCalled();
+  });
+
+  it("une erreur de l'allocation cible ne cache ni les positions ni le donut", async () => {
+    getTargetAllocation.mockRejectedValue(new Error("Cible indisponible."));
+    render(<PositionsPanel refreshKey={1} />);
+    expect(await screen.findByText("AAPL")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Répartition" }));
+    expect(await screen.findByText("Cible indisponible.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Répartition du portefeuille/ })).toBeInTheDocument();
+  });
+
+  it("le bouton « Voir les métriques de risque » ouvre l'onglet Risque de la page", async () => {
+    const onOpenRisk = vi.fn();
+    render(<PositionsPanel refreshKey={1} onOpenRisk={onOpenRisk} />);
+    await screen.findByText("AAPL");
+    fireEvent.click(screen.getByRole("tab", { name: "Répartition" }));
+    fireEvent.click(await screen.findByRole("button", { name: /métriques de risque/i }));
+    expect(onOpenRisk).toHaveBeenCalledOnce();
   });
 });

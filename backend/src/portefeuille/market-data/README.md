@@ -48,3 +48,7 @@ Le service est coupé automatiquement pendant les tests (`NODE_ENV=test`).
 
 Au démarrage du backend, les journaux affichent par actif :
 `BTC/USD : prix réel reçu` (flux Binance OK) ou `simulation (pas de flux réel)`.
+
+## Actualités (`news/`)
+
+`GET /api/market/news?symbol=AAPL` : titres réels, source, date et lien. Fournisseur par défaut : Finnhub (réutilise `FINNHUB_API_KEY`) ; `NEWS_PROVIDER=none` coupe la fonction. `status` vaut `ok`, `not_configured` (pas de clé) ou `unavailable` (source en panne) : aucune actualité, aucun chiffre et aucun sentiment n'est inventé. Le flux gratuit ne fournit pas de sentiment : l'interface affiche « Sentiment non fourni ». Les matières premières utilisent les actualités générales du marché. Ces actualités réelles sont distinctes des actualités scriptées de la Game Room (`news_fresh`, `news_no_reaction`).

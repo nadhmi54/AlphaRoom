@@ -9,6 +9,7 @@ import {
 } from "../../../services/tradingService.js";
 import "./M1MarchePage.css";
 import "../cockpit/Cockpit.css";
+import BacktestPanel from "../../../components/Backtest/BacktestPanel.jsx";
 import CockpitTabs from "../cockpit/CockpitTabs.jsx";
 import EquityPanel from "../cockpit/EquityPanel.jsx";
 import HistoryPanel from "../cockpit/HistoryPanel.jsx";
@@ -18,6 +19,10 @@ import Toasts from "../cockpit/Toasts.jsx";
 import usePulse from "../cockpit/usePulse.js";
 import useShortcuts from "../cockpit/useShortcuts.js";
 import useToasts from "../cockpit/useToasts.js";
+import FundamentalNewsPanel from "../../../components/FundamentalNews/FundamentalNewsPanel.jsx";
+import useMarketNews from "../../../components/FundamentalNews/useMarketNews.js";
+import TechnicalAnalysisPanel from "../../../components/TechnicalAnalysis/TechnicalAnalysisPanel.jsx";
+import { INDICATOR_RANGE_OPTIONS, useMarketIndicators } from "../../../components/TechnicalAnalysis/useIndicators.js";
 import LiveMarketPanel from "../market/LiveMarketPanel.jsx";
 import useLiveMarket from "../market/useLiveMarket.js";
 import OrderBookPanel from "../OrderBook/OrderBookPanel.jsx";
@@ -30,7 +35,7 @@ const LIVE_REFRESH_MS = 5000;
 
 const EMPTY_FILTERS = { symbol: "", side: "", from: "", to: "" };
 const TAB_STORAGE_KEY = "alpharoom.cockpit.tab";
-const TAB_IDS = ["trader", "portfolio", "risk", "history"];
+const TAB_IDS = ["trader", "portfolio", "risk", "history", "backtest"];
 
 const describeError = (requestError) =>
   requestError instanceof ApiError && requestError.status === 401
@@ -53,6 +58,8 @@ export default function M1MarchePage() {
   // Aucun actif imposé au chargement : le trader choisit lui-même sa paire.
   const [selectedSymbol, setSelectedSymbol] = useState(null);
   const [range, setRange] = useState("5m");
+  // Fenêtre de l'analyse technique (bougies journalières), indépendante de la période du graphique.
+  const [indicatorRange, setIndicatorRange] = useState("6m");
   const [tab, setTabState] = useState(readStoredTab);
   const [focus, setFocus] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -67,6 +74,8 @@ export default function M1MarchePage() {
   // `assets` permet au hook de savoir quels symboles le moteur cote déjà :
   // le catalogue n'est plus traité comme une paire Binance « custom ».
   const market = useLiveMarket(selectedSymbol, range, assets);
+  const indicators = useMarketIndicators(selectedSymbol, indicatorRange);
+  const news = useMarketNews(selectedSymbol);
   const { toasts, push: pushToast, dismiss: dismissToast } = useToasts();
   const pulse = usePulse(account?.portfolio?.totalValue, lastSync);
 
@@ -169,13 +178,14 @@ export default function M1MarchePage() {
     };
   }, [focus]);
 
-  // Raccourcis : 1/2/3 changent d'onglet, F bascule le plein écran, Échap en sort.
+  // Raccourcis : 1 à 5 changent d'onglet, F bascule le plein écran, Échap en sort.
   const shortcuts = useMemo(
     () => ({
       1: () => setTab("trader"),
       2: () => setTab("portfolio"),
       3: () => setTab("risk"),
       4: () => setTab("history"),
+      5: () => setTab("backtest"),
       f: () => {
         if (tab === "trader") setFocus((value) => !value);
       },
@@ -233,6 +243,7 @@ export default function M1MarchePage() {
     { id: "portfolio", label: "Portefeuille", badge: account ? openPositions : null },
     { id: "risk", label: "Risque" },
     { id: "history", label: "Historique", badge: account?.history?.total ?? null },
+    { id: "backtest", label: "Backtest" },
   ];
 
   return (
@@ -317,6 +328,26 @@ export default function M1MarchePage() {
                 focus={focus}
                 onFocusChange={setFocus}
               />
+              {/* Analyse technique (calculée par le serveur) et actualités réelles de l'actif affiché. */}
+              <div className="ck-insights">
+                <TechnicalAnalysisPanel
+                  data={indicators.data}
+                  loading={indicators.loading}
+                  error={indicators.error}
+                  onRetry={indicators.reload}
+                  idle={!selectedSymbol}
+                  symbolLabel={selectedSymbol ?? undefined}
+                  ranges={INDICATOR_RANGE_OPTIONS}
+                  range={indicatorRange}
+                  onRangeChange={setIndicatorRange}
+                />
+                <FundamentalNewsPanel
+                  data={news.data}
+                  loading={news.loading}
+                  error={news.error}
+                  onRetry={news.reload}
+                />
+              </div>
               {/* Carnet d'ordres (moteur d'exécution) : composant autonome. Le
                   choix de l'actif est partagé avec le graphique au-dessus. C'est
                   ici que se passent les ordres limite. */}
@@ -331,7 +362,12 @@ export default function M1MarchePage() {
 
           {tab === "portfolio" && (
             <>
-              <PositionsPanel refreshKey={lastSync} assets={assets} onExecuted={syncAccount} />
+              <PositionsPanel
+                refreshKey={lastSync}
+                assets={assets}
+                onExecuted={syncAccount}
+                onOpenRisk={() => setTab("risk")}
+              />
               <EquityPanel account={account} />
             </>
           )}
@@ -356,6 +392,8 @@ export default function M1MarchePage() {
               onRefresh={refresh}
             />
           )}
+
+          {tab === "backtest" && <BacktestPanel />}
         </div>
 
         <p className="ck-disclaimer">
