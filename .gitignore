@@ -15,6 +15,12 @@ backend/dist/
 backend/coverage/
 backend/*.tsbuildinfo
 
+# Stress Testing - labo de données et vérifications (volumineux, non versionnables)
+# Code applicatif : backend/src/stress-testing et backend/src/ai-stress-testing.
+# Les sorties M10/M11 se montent via STRESS_TESTING_DATA_DIR.
+stress_testing_data_preparation/
+verification_datasets_temp/
+
 # Supabase CLI local state
 supabase/.temp/
 supabase/.branches/
