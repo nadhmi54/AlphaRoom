@@ -78,6 +78,11 @@ export default function UserMenu() {
             <Link to="/ia/mes-bilans" className="ar-usermenu__item" role="menuitem" onClick={() => setOpen(false)}>
               Mes bilans IA
             </Link>
+            {profile?.role === 'game_master' && (
+              <Link to="/stress-testing" className="ar-usermenu__item" role="menuitem" onClick={() => setOpen(false)}>
+                Stress Testing
+              </Link>
+            )}
             {(profile?.role === 'game_master' || profile?.role === 'admin') && (
               <Link to="/ia/enseignant" className="ar-usermenu__item" role="menuitem" onClick={() => setOpen(false)}>
                 Espace enseignant IA

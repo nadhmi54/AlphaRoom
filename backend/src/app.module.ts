@@ -14,6 +14,8 @@ import { GameRoomModule } from './game-room/game-room.module.js';
 import { PerformanceModule } from './portefeuille/performance/performance.module.js';
 import { MarketModule } from './portefeuille/market/market.module.js';
 import { AcademyModule } from './academy/academy.module.js';
+import { StressTestingModule } from './stress-testing/stress-testing.module.js';
+import { AiStressTestingModule } from './ai-stress-testing/ai-stress-testing.module.js';
 
 @Module({
   imports: [
@@ -34,6 +36,8 @@ import { AcademyModule } from './academy/academy.module.js';
     MarketModule,
     AiModule,
     AcademyModule,
+    StressTestingModule,
+    AiStressTestingModule,
     // Domain modules (marché & exécution, portefeuille & risque, IA,
     // stress testing...) plug in here as they're built — see the README's
     // "Modules fonctionnels" table for the 6 modules this maps to.

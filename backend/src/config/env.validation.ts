@@ -77,6 +77,18 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   AI_DEMO_STUDENT_ID?: string;
+
+  // Stress Testing Phase 9 (lecture seule) : répertoire des sorties M10/M11.
+  // En développement, le module retombe sur ../stress_testing_data_preparation/
+  // phase_9/outputs ; en Docker, monter ce répertoire et le pointer ici.
+  @IsOptional()
+  @IsString()
+  STRESS_TESTING_DATA_DIR?: string;
+
+  // "false" désactive la vérification SHA-256 contre les manifestes M10/M11.
+  @IsOptional()
+  @IsString()
+  STRESS_TESTING_VERIFY_HASHES?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

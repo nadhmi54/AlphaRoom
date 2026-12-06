@@ -50,17 +50,20 @@ describe('UserMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compte' }));
     expect(screen.getByRole('menuitem', { name: 'Mes bilans IA' })).toHaveAttribute('href', '/ia/mes-bilans');
     expect(screen.queryByRole('menuitem', { name: 'Espace enseignant IA' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Stress Testing' })).toBeNull();
     unmount();
 
     renderSignedIn({ fullName: 'Prof', role: 'game_master' });
     fireEvent.click(screen.getByRole('button', { name: 'Compte' }));
     expect(screen.getByRole('menuitem', { name: 'Espace enseignant IA' })).toHaveAttribute('href', '/ia/enseignant');
+    expect(screen.getByRole('menuitem', { name: 'Stress Testing' })).toHaveAttribute('href', '/stress-testing');
   });
 
   it("connecté en admin : lien Administration", () => {
     renderSignedIn({ fullName: 'Admin', role: 'admin' });
     fireEvent.click(screen.getByRole('button', { name: 'Compte' }));
     expect(screen.getByRole('menuitem', { name: 'Administration' })).toHaveAttribute('href', '/admin/utilisateurs');
+    expect(screen.queryByRole('menuitem', { name: 'Stress Testing' })).toBeNull();
   });
 
   it("affiche les initiales si l'image d'avatar ne se charge pas", () => {

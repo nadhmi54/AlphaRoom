@@ -12,6 +12,7 @@ const ProfilePage = lazy(() => import('../pages/Profile/ProfilePage.jsx'));
 const AdminUsersPage = lazy(() => import('../pages/Admin/AdminUsersPage.jsx'));
 const TeacherAiPage = lazy(() => import('../pages/ai/TeacherAiPage.jsx'));
 const StudentAiPage = lazy(() => import('../pages/ai/StudentAiPage.jsx'));
+const StressTestingPage = lazy(() => import('../features/stress-testing/StressTestingPage.jsx'));
 
 // Module 1 : Marché & Portefeuille (existant et inchangé)
 const PortefeuillePage = lazy(() => import('../pages/portefeuille/trading/M1MarchePage.jsx'));
@@ -37,6 +38,8 @@ const PAGES = [
   // Module IA : espace enseignant (meneur de jeu / admin) et bilans de l'étudiant.
   { path: '/ia/enseignant', Page: TeacherAiPage, protect: true, roles: ['game_master', 'admin'] },
   { path: '/ia/mes-bilans', Page: StudentAiPage, protect: true },
+  // Stress Testing Phase 9 : accès strictement réservé au meneur de jeu.
+  { path: '/stress-testing', Page: StressTestingPage, protect: true, roles: ['game_master'] },
   { path: '/marche', Page: PortefeuillePage, protect: true, roles: TRADING_ROLES },
   // Alias sémantique : le module s'appelle désormais « Portefeuille ».
   { path: '/portefeuille', Page: PortefeuillePage },

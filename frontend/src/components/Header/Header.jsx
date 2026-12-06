@@ -1,10 +1,14 @@
 import { Link } from 'react-router-dom';
 import UserMenu from './UserMenu.jsx';
 import HeroTerminal from '../HeroTerminal/HeroTerminal.jsx';
+import { useAuth } from '../../context/useAuth.js';
 import './Header.css';
 import { TICKER_ITEMS } from '../../data/marketTicker.js';
 
 export default function Header() {
+  const { profile } = useAuth();
+  const isGameMaster = profile?.role === 'game_master';
+
   return (
     <header className="ar-header">
       <video className="ar-header__bg-video" autoPlay muted loop playsInline aria-hidden="true">
@@ -41,6 +45,11 @@ export default function Header() {
             <a href="#features">Modules</a>
             <a href="#how">Intelligence Artificielle</a>
             <a href="#team">Équipe</a>
+            {isGameMaster && (
+              <Link to="/stress-testing" className="ar-nav__stress">
+                Stress Testing
+              </Link>
+            )}
           </div>
           <div className="ar-nav__actions">
             <UserMenu />
