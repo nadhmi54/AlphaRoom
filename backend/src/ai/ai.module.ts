@@ -9,6 +9,9 @@ import { AiAnalysisController } from './analysis/ai-analysis.controller.js';
 import { AiAnalysisService } from './analysis/ai-analysis.service.js';
 import { MarketAnalysisService } from './market/market-analysis.service.js';
 import { MarketHistoryService } from './market/history.js';
+import { MarketIndicatorsController } from './market/market-indicators.controller.js';
+import { ScenarioBacktestController } from './market/scenario-backtest.controller.js';
+import { ScenarioBacktestService } from './market/scenario-backtest.service.js';
 import { AiConversationsController } from './coach/ai-conversations.controller.js';
 import { AiConversationsService } from './coach/ai-conversations.service.js';
 import { AiConversation } from './storage/ai-conversation.entity.js';
@@ -101,8 +104,8 @@ export class AiCoreModule {}
  */
 @Module({
   imports: [AiCoreModule, GameRoomModule, TypeOrmModule.forFeature([AiReport, AiReportRevision, AiUsage, AiConversation, AiConversationMessage])],
-  controllers: [AiReportsController, AiCoachController, AiConversationsController, AiGuideController, AiAnalysisController, AiSessionsController],
-  providers: [AiReportsService, AiCoachService, AiGuideService, { provide: AgentMemory, useFactory: () => new AgentMemory() }, AiAnalysisService, AiGameRoomService, GameRoomSessionProvider, MarketHistoryService, MarketAnalysisService, AiConversationsService],
+  controllers: [AiReportsController, AiCoachController, AiConversationsController, AiGuideController, AiAnalysisController, AiSessionsController, MarketIndicatorsController, ScenarioBacktestController],
+  providers: [AiReportsService, AiCoachService, AiGuideService, { provide: AgentMemory, useFactory: () => new AgentMemory() }, AiAnalysisService, AiGameRoomService, GameRoomSessionProvider, MarketHistoryService, MarketAnalysisService, ScenarioBacktestService, AiConversationsService],
   exports: [AiReportsService, AiGameRoomService, AiCoreModule],
 })
 export class AiModule {}

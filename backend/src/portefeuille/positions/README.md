@@ -43,3 +43,11 @@ Le prix actuel d'un actif est le **dernier prix exécuté dans le carnet d'ordre
 eu lieu : c'est la même règle que le module trading, donc les deux écrans affichent
 les mêmes valeurs. Une position achetée au prix du jour a un P&L latent nul tant que
 le dernier prix n'a pas bougé.
+
+## Allocation cible (`target-allocation.ts`)
+
+`GET /api/portfolio/allocation/target` compare les poids **actuels** (en % de la valeur totale, cash compris, comme le donut) aux poids **cibles** par poche : **Matières premières** (hors pétrole), **Tech** et **Pétrole** (WTI, Brent). Une poche = un ensemble d'actifs, chaque actif appartient à une seule poche (le pétrole n'est pas compté deux fois dans les matières premières). Un actif hors poche est affiché sans cible.
+
+- **Règle par défaut, simple et explicite** : réserve de cash 10 %, puis 30 % par poche (poids égaux entre poches), plafond 30 % par actif, tolérance de 2 points. Paramétrable : `reserve`, `commodities`, `tech`, `oil`, `cap` (les trois poches fournies ensemble, somme + réserve = 100).
+- Alerte quand un actif dépasse 30 %. Suggestions de rééquilibrage en **montant et quantité**, jamais exécutées : l'utilisateur passe lui-même ses ordres.
+- Ce n'est **pas** un portefeuille « optimal » : « minimiser le risque » = diversifier + plafonner + suivre les métriques de risque existantes (volatilité, drawdown, VaR, Sharpe). Un texte pédagogique le rappelle dans la réponse (`disclaimer`).

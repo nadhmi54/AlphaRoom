@@ -134,3 +134,59 @@ describe('TradingService.resetPortfolio', () => {
     });
   });
 });
+
+describe('TradingService.getPortfolio — journal des exécutions du moteur', () => {
+  const exec = (id: string, side: 'buy' | 'sell', quantity: number, price: number, at: string) =>
+    Object.assign(new TradeExecution(), {
+      id,
+      ownerId: OWNER_ID,
+      portfolioId: PORTFOLIO_ID,
+      requestId: id,
+      orderId: id,
+      symbol: 'AAPL',
+      side,
+      quantity: String(quantity),
+      price: String(price),
+      amount: (quantity * price).toFixed(2),
+      executedAt: new Date(at),
+    });
+
+  async function withExecutions() {
+    const ctx = setup();
+    const all = [
+      exec('e1', 'buy', 10, 100, '2026-10-24T18:00:00Z'),
+      exec('e2', 'buy', 10, 120, '2026-10-24T18:01:00Z'),
+      exec('e3', 'sell', 15, 130, '2026-10-24T18:02:00Z'),
+    ];
+    ctx.executions.find.mockResolvedValue(all);
+    // L'historique paginé est renvoyé du plus récent au plus ancien.
+    const qb = ctx.executions.createQueryBuilder();
+    qb.getManyAndCount.mockResolvedValue([[...all].reverse(), 3]);
+    const out = await ctx.service.getPortfolio(OWNER_ID, {} as never);
+    return Object.fromEntries(out.executions.map((e) => [e.id, e]));
+  }
+
+  it('chaque exécution porte cash avant / après, quantité, prix, position résultante et P&L', async () => {
+    const byId = await withExecutions();
+    expect(byId.e1).toMatchObject({ side: 'buy', quantity: 10, price: 100, cashBefore: 100000, cashAfter: 99000, positionBefore: 0, positionAfter: 10, averagePriceAfter: 100, realizedPnl: 0 });
+    expect(byId.e2).toMatchObject({ cashBefore: 99000, cashAfter: 97800, positionBefore: 10, positionAfter: 20, averagePriceAfter: 110, realizedPnl: 0 });
+    // Vente de 15 à 130 avec un prix moyen de 110 : +300 réalisés, 5 titres restants.
+    expect(byId.e3).toMatchObject({ side: 'sell', cashBefore: 97800, cashAfter: 99750, positionBefore: 20, positionAfter: 5, averagePriceAfter: 110, realizedPnl: 300 });
+  });
+
+  it('le cash est continu d’une exécution à la suivante (rien n’apparaît hors moteur)', async () => {
+    const byId = await withExecutions();
+    expect(byId.e2!.cashBefore).toBe(byId.e1!.cashAfter);
+    expect(byId.e3!.cashBefore).toBe(byId.e2!.cashAfter);
+  });
+
+  it('une position soldée remet la quantité et le prix moyen à zéro', async () => {
+    const ctx = setup();
+    const all = [exec('a', 'buy', 4, 50, '2026-10-24T18:00:00Z'), exec('b', 'sell', 4, 60, '2026-10-24T18:01:00Z')];
+    ctx.executions.find.mockResolvedValue(all);
+    ctx.executions.createQueryBuilder().getManyAndCount.mockResolvedValue([[...all].reverse(), 2]);
+    const out = await ctx.service.getPortfolio(OWNER_ID, {} as never);
+    const closing = out.executions.find((e) => e.id === 'b')!;
+    expect(closing).toMatchObject({ positionBefore: 4, positionAfter: 0, averagePriceAfter: 0, realizedPnl: 40, cashAfter: 100040 });
+  });
+});

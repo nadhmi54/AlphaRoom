@@ -1,0 +1,29 @@
+.room-ta {
+  margin: 16px 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(11, 15, 28, 0.85);
+  color: #e9edf5;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+}
+
+.room-ta__toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.room-ta .ta {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-top: 0;
+}

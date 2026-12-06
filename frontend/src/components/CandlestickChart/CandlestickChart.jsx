@@ -3,14 +3,73 @@ import { ColorType, LineStyle, TickMarkType, createChart } from 'lightweight-cha
 import { formatPercent, formatPrice } from '../../pages/portefeuille/market/format.js';
 import './CandlestickChart.css';
 
-const GREEN = '#3fd1a0';
-const RED = '#ff6b7a';
+const GREEN = '#22c55e';
+const RED = '#ef4444';
 const REF_COLOR = '#d9b877';
+
+// Deux habillages : sombre (celui de l'application) et clair, façon manuel de trading (fond blanc, axes bleutés).
+const THEMES = {
+  dark: {
+    text: '#818b9e',
+    grid: 'rgba(255, 255, 255, 0.05)',
+    border: 'rgba(255, 255, 255, 0.08)',
+    cross: 'rgba(255, 255, 255, 0.25)',
+    up: GREEN,
+    down: RED,
+    bodyBorderUp: GREEN,
+    bodyBorderDown: RED,
+  },
+  light: {
+    text: '#334155',
+    grid: '#e6e8ee',
+    border: '#8b8fd6',
+    cross: 'rgba(30, 41, 59, 0.45)',
+    up: '#16a34a',
+    down: '#dc2626',
+    bodyBorderUp: '#14532d',
+    bodyBorderDown: '#7f1d1d',
+  },
+};
+const THEME_STORAGE_KEY = 'alpharoom.chart.light';
+
+// Par défaut : fond clair façon manuel de trading ; le choix « fond sombre » est retenu s'il a été fait.
+// Variation d'une bougie : 2 décimales (4 pour les prix très petits), sans zéros inutiles.
+const formatChange = (value) =>
+  Number(value).toLocaleString('fr-FR', { maximumFractionDigits: Math.abs(value) >= 1 ? 2 : 4 });
+
+function readStoredLight() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+const themeOptions = (theme) => ({
+  layout: { textColor: theme.text },
+  grid: { vertLines: { color: theme.grid }, horzLines: { color: theme.grid } },
+  crosshair: { vertLine: { color: theme.cross }, horzLine: { color: theme.cross } },
+  rightPriceScale: { borderColor: theme.border },
+  timeScale: { borderColor: theme.border },
+});
+
+const seriesColors = (theme) => ({
+  upColor: theme.up,
+  downColor: theme.down,
+  borderUpColor: theme.bodyBorderUp,
+  borderDownColor: theme.bodyBorderDown,
+  wickUpColor: theme.bodyBorderUp,
+  wickDownColor: theme.bodyBorderDown,
+});
 
 /**
  * Composant de graphique en chandeliers japonais (candlestick chart).
  * Utilise Lightweight Charts (TradingView) pour un rendu fluide et performant,
  * avec repli automatique en SVG vectoriel si le contexte Canvas est absent (ex: jsdom).
+ *
+ * Zoom et déplacement : molette (zoom), glisser (défilement), pincement (tactile), double-clic (tout afficher),
+ * boutons + / − / Tout / Direct. Le zoom choisi est conservé quand de nouveaux prix arrivent ;
+ * le graphique ne se recadre que quand `resetKey` change (changement d'actif ou d'intervalle).
  */
 export default function CandlestickChart({
   candles = [],
@@ -20,11 +79,25 @@ export default function CandlestickChart({
   formatTime,
   emptyText = 'En attente de données…',
   testId = 'candlestick-chart',
+  resetKey = '',
+  /** Nom de la période affiché dans l'en-tête (ex. « Journalier », « 5s »). */
+  periodLabel = '',
+  /** 'day' : bougies journalières (dates) ; 'clock' : heures (défaut). */
+  timeMode = 'clock',
 }) {
   const containerRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
   const linesRef = useRef([]);
+  // Dernière clé pour laquelle le graphique a été cadré : le zoom de l'utilisateur n'est pas écrasé entre deux prix.
+  const fittedKeyRef = useRef(null);
+
+  const [light, setLight] = useState(readStoredLight);
+  const theme = light ? THEMES.light : THEMES.dark;
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const timeModeRef = useRef(timeMode);
+  timeModeRef.current = timeMode;
 
   const [hoverData, setHoverData] = useState(null);
   const [useFallback, setUseFallback] = useState(false);
@@ -67,7 +140,7 @@ export default function CandlestickChart({
         height,
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
-          textColor: '#818b9e',
+          textColor: themeRef.current.text,
           fontFamily: '"JetBrains Mono", -apple-system, BlinkMacSystemFont, monospace',
           fontSize: 11,
         },
@@ -76,6 +149,10 @@ export default function CandlestickChart({
           dateFormat: 'dd/MM/yyyy',
           timeFormatter: (time) => {
             if (typeof time === 'number') {
+              if (timeModeRef.current === 'day') {
+                const d = new Date(time * 1000);
+                return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+              }
               if (time < 86400) {
                 const min = Math.floor(time / 60);
                 const sec = Math.floor(time % 60);
@@ -91,19 +168,20 @@ export default function CandlestickChart({
           },
         },
         grid: {
-          vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-          horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+          vertLines: { color: themeRef.current.grid },
+          horzLines: { color: themeRef.current.grid },
         },
         crosshair: {
-          vertLine: { color: 'rgba(255, 255, 255, 0.25)', width: 1, style: LineStyle.Dashed },
-          horzLine: { color: 'rgba(255, 255, 255, 0.25)', width: 1, style: LineStyle.Dashed },
+          vertLine: { color: themeRef.current.cross, width: 1, style: LineStyle.Dashed },
+          horzLine: { color: themeRef.current.cross, width: 1, style: LineStyle.Dashed },
         },
         timeScale: {
-          borderColor: 'rgba(255, 255, 255, 0.08)',
+          borderColor: themeRef.current.border,
           timeVisible: true,
           secondsVisible: true,
-          fixLeftEdge: true,
-          fixRightEdge: true,
+          // Défilement libre : on peut s'éloigner des bords pour zoomer, et la dernière bougie reste suivie en direct.
+          rightOffset: 4,
+          minBarSpacing: 1,
           tickMarkFormatter: (time, tickMarkType) => {
             if (typeof time === 'number') {
               if (time < 86400) {
@@ -143,19 +221,18 @@ export default function CandlestickChart({
           },
         },
         rightPriceScale: {
-          borderColor: 'rgba(255, 255, 255, 0.08)',
+          borderColor: themeRef.current.border,
           scaleMargins: { top: 0.12, bottom: 0.12 },
         },
-        handleScale: true,
-        handleScroll: true,
+        handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       });
 
       const series = chart.addCandlestickSeries({
-        upColor: GREEN,
-        downColor: RED,
-        borderVisible: false,
-        wickUpColor: GREEN,
-        wickDownColor: RED,
+        ...seriesColors(themeRef.current),
+        borderVisible: true,
+        lastValueVisible: true,
+        priceLineVisible: true,
       });
 
       chart.subscribeCrosshairMove((param) => {
@@ -189,6 +266,7 @@ export default function CandlestickChart({
         chart.remove();
         chartRef.current = null;
         seriesRef.current = null;
+        fittedKeyRef.current = null;
       };
     } catch {
       setUseFallback(true);
@@ -200,14 +278,27 @@ export default function CandlestickChart({
     if (!seriesRef.current || sortedCandles.length === 0) return;
     try {
       seriesRef.current.setData(sortedCandles);
-      if (chartRef.current) {
+      // On cadre une seule fois par actif / intervalle : ensuite le zoom de l'utilisateur est respecté.
+      if (chartRef.current && fittedKeyRef.current !== resetKey) {
         chartRef.current.timeScale().fitContent();
+        fittedKeyRef.current = resetKey;
       }
     } catch {
       // Si une erreur de données survient, on bascule en sécurité
       setUseFallback(true);
     }
-  }, [sortedCandles]);
+  }, [sortedCandles, resetKey]);
+
+  // Changement d'habillage (clair / sombre) sans recréer le graphique.
+  useEffect(() => {
+    if (!chartRef.current || !seriesRef.current) return;
+    try {
+      chartRef.current.applyOptions(themeOptions(theme));
+      seriesRef.current.applyOptions(seriesColors(theme));
+    } catch {
+      // Graphique déjà détruit.
+    }
+  }, [theme]);
 
   // Mise à jour des lignes de repère (prix d'achat moyen, lignes de référence)
   useEffect(() => {
@@ -246,15 +337,40 @@ export default function CandlestickChart({
     if (!timeSec) return '—';
     if (formatTime) return formatTime(timeSec);
     const date = new Date(timeSec * 1000);
+    if (timeMode === 'day') {
+      return `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}`;
+    }
     const h = String(date.getHours()).padStart(2, '0');
     const m = String(date.getMinutes()).padStart(2, '0');
     const s = String(date.getSeconds()).padStart(2, '0');
     return `${h}:${m}:${s}`;
   };
 
+  const zoomBy = (factor) => {
+    const timeScale = chartRef.current?.timeScale();
+    const range = timeScale?.getVisibleLogicalRange();
+    if (!range) return;
+    // Le bord droit (le plus récent) reste en place : on zoome vers le présent.
+    const width = Math.max(4, (range.to - range.from) * factor);
+    timeScale.setVisibleLogicalRange({ from: range.to - width, to: range.to });
+  };
+  const fitAll = () => chartRef.current?.timeScale().fitContent();
+  const goLive = () => chartRef.current?.timeScale().scrollToRealTime();
+  const toggleLight = () => {
+    setLight((value) => {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, value ? '0' : '1');
+      } catch {
+        // Stockage indisponible : le choix ne sera pas retenu.
+      }
+      return !value;
+    });
+  };
+
   const candleVariation = activeCandle && activeCandle.open > 0
     ? ((activeCandle.close - activeCandle.open) / activeCandle.open) * 100
     : 0;
+  const candleChange = activeCandle ? activeCandle.close - activeCandle.open : 0;
   const isUp = activeCandle ? activeCandle.close >= activeCandle.open : true;
 
   if (sortedCandles.length === 0) {
@@ -262,39 +378,56 @@ export default function CandlestickChart({
   }
 
   return (
-    <div className="cs-chart-wrapper" data-testid={testId}>
-      {/* Bandeau d'information OHLC interactif */}
-      <div className="cs-ohlc-bar">
+    <div className={`cs-chart-wrapper${light ? ' is-light' : ''}`} data-testid={testId}>
+      {/* Barre d'outils : zoom, retour au direct, fond clair */}
+      <div className="cs-toolbar" role="toolbar" aria-label="Zoom du graphique">
+        <button type="button" onClick={() => zoomBy(0.6)} aria-label="Zoom avant" title="Zoom avant (ou molette)">+</button>
+        <button type="button" onClick={() => zoomBy(1.6)} aria-label="Zoom arrière" title="Zoom arrière (ou molette)">−</button>
+        <button type="button" onClick={fitAll} title="Tout afficher (ou double-clic)">Tout</button>
+        <button type="button" onClick={goLive} title="Revenir à la dernière bougie">Direct</button>
+        <button type="button" onClick={toggleLight} aria-pressed={light} title="Basculer fond clair / sombre">
+          {light ? 'Fond sombre' : 'Fond clair'}
+        </button>
+        <span className="cs-toolbar-hint">Molette : zoom · glisser : défiler · double-clic : tout afficher</span>
+      </div>
+
+      <div className="cs-plot">
+      {/* Bandeau d'information OHLC interactif : C= O= Hi= Lo= variation */}
+      <div className={`cs-ohlc-bar${isUp ? ' is-up' : ' is-down'}`} data-testid="ohlc-bar">
         {activeCandle ? (
           <>
+            {periodLabel && <span className="cs-ohlc-period">{periodLabel}</span>}
             <span className="cs-ohlc-time">{renderTime(activeCandle.time)}</span>
             <span className="cs-ohlc-item">
-              <em>O</em> {formatPrice(activeCandle.open)} {currency}
+              <em>C</em>={formatPrice(activeCandle.close)}
             </span>
             <span className="cs-ohlc-item">
-              <em>H</em> {formatPrice(activeCandle.high)} {currency}
+              <em>O</em>={formatPrice(activeCandle.open)}
             </span>
             <span className="cs-ohlc-item">
-              <em>L</em> {formatPrice(activeCandle.low)} {currency}
+              <em>Hi</em>={formatPrice(activeCandle.high)}
             </span>
             <span className="cs-ohlc-item">
-              <em>C</em> {formatPrice(activeCandle.close)} {currency}
+              <em>Lo</em>={formatPrice(activeCandle.low)}
             </span>
             <span className={`cs-ohlc-var ${isUp ? 'is-up' : 'is-down'}`}>
-              {formatPercent(candleVariation)}
+              {candleChange > 0 ? '+' : ''}
+              {formatChange(candleChange)} {formatPercent(candleVariation)}
             </span>
+            <span className="cs-ohlc-unit">{currency}</span>
           </>
         ) : (
           <span className="cs-ohlc-idle">Survolez le graphique pour afficher les détails OHLC</span>
         )}
       </div>
 
-      {/* Conteneur Lightweight Charts */}
-      <div
-        ref={containerRef}
-        className="cs-chart-canvas-container"
-        style={{ height: `${height}px`, display: useFallback ? 'none' : 'block' }}
-      />
+        {/* Conteneur Lightweight Charts */}
+        <div
+          ref={containerRef}
+          className="cs-chart-canvas-container"
+          onDoubleClick={fitAll}
+          style={{ height: `${height}px`, display: useFallback ? 'none' : 'block' }}
+        />
 
       {/* Rendu SVG vectoriel de repli pour jsdom ou environnements sans canvas */}
       {useFallback && (
@@ -305,6 +438,7 @@ export default function CandlestickChart({
           onHover={setHoverData}
         />
       )}
+      </div>
     </div>
   );
 }

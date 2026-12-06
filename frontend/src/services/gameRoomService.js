@@ -123,3 +123,10 @@ export async function getAiShockProjection(roomId, shockId) {
     query: shockId ? { shockId } : undefined,
   });
 }
+
+/** Analyse technique de la salle (RSI, SMA, ATR, supports/résistances) sur les prix déjà joués. */
+export async function getAiIndicators(roomId, symbol) {
+  return apiFetch(`/game-room/${roomId}/ai/indicators`, {
+    query: symbol ? { symbol } : undefined,
+  });
+}

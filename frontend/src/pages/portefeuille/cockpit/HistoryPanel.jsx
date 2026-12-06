@@ -23,16 +23,21 @@ export default function HistoryPanel({
   const filtered = Object.keys(EMPTY_FILTERS).some((key) => filters[key]);
 
   return (
-    <section className="m1-card ck-history" aria-label="Historique des exécutions">
+    <section className="m1-card ck-history" aria-label="Exécutions du moteur">
       <div className="m1-card-heading">
         <div>
           <span className="ck-eyebrow">HISTORIQUE</span>
-          <h3>Exécutions ({pagination?.total ?? 0})</h3>
+          <h3>Exécutions du moteur ({pagination?.total ?? 0})</h3>
         </div>
         <button className="m1-refresh" type="button" onClick={onRefresh} disabled={loading}>
           Actualiser
         </button>
       </div>
+
+      <p className="ck-engine-note" role="note">
+        Chaque achat ou vente fictif passe par le moteur d’exécution du carnet d’ordres, qui met à jour ton cash et ta
+        position. Aucun achat n’est déclenché automatiquement et aucun ordre n’est envoyé sur un marché réel.
+      </p>
 
       <div className="m1-filters" aria-label="Filtres de l’historique">
         <label>
@@ -86,6 +91,9 @@ export default function HistoryPanel({
                 <th>Quantité</th>
                 <th>Prix</th>
                 <th>Montant</th>
+                <th>Cash avant</th>
+                <th>Cash après</th>
+                <th>Position résultante</th>
                 <th>P&L réalisé</th>
               </tr>
             </thead>
@@ -104,6 +112,15 @@ export default function HistoryPanel({
                   </td>
                   <td>{money(execution.price)}</td>
                   <td>{money(execution.amount)}</td>
+                  <td data-testid="exec-cash-before">{execution.cashBefore === undefined ? "—" : money(execution.cashBefore)}</td>
+                  <td data-testid="exec-cash-after">{execution.cashAfter === undefined ? "—" : money(execution.cashAfter)}</td>
+                  <td data-testid="exec-position">
+                    {execution.positionAfter === undefined
+                      ? "—"
+                      : execution.positionAfter > 0
+                        ? `${quantityFormat(execution.positionAfter)} ${assetBySymbol.get(execution.symbol)?.unit ?? ""} · PM ${money(execution.averagePriceAfter)}`
+                        : "Position soldée"}
+                  </td>
                   <td className={(execution.realizedPnl ?? 0) >= 0 ? "is-positive" : "is-negative"}>
                     {execution.side === "sell" ? money(execution.realizedPnl) : "—"}
                   </td>

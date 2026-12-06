@@ -90,6 +90,7 @@ export default function GrChart({
           formatTime={formatSimTime}
           emptyText="Collecte des premières cotations de séance…"
           testId="gr-candlestick-chart"
+          resetKey={`${symbol}|${intervalKey}`}
         />
       </div>
 

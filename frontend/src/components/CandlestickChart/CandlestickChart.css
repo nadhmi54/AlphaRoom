@@ -30,7 +30,7 @@
 .cs-ohlc-item em {
   font-style: normal;
   color: #64748b;
-  margin-right: 3px;
+  margin-right: 0;
   font-weight: 600;
 }
 
@@ -87,4 +87,146 @@
   font-size: 13px;
   border: 1px dashed rgba(255, 255, 255, 0.1);
   border-radius: 12px;
+}
+
+/* ---- Barre d'outils de zoom ---- */
+.cs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cs-toolbar button {
+  min-width: 30px;
+  padding: 3px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: 600 11px "JetBrains Mono", monospace;
+  cursor: pointer;
+}
+
+.cs-toolbar button:hover,
+.cs-toolbar button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.cs-toolbar-hint {
+  margin-left: auto;
+  font-size: 10px;
+  color: #64748b;
+}
+
+.cs-ohlc-unit {
+  color: #64748b;
+}
+
+/* ---- Habillage clair (façon manuel de trading) ---- */
+.cs-chart-wrapper.is-light .cs-chart-canvas-container,
+.cs-chart-wrapper.is-light .cs-svg-fallback {
+  background: #ffffff;
+  border: 1px solid #c7cbe8;
+}
+
+.cs-chart-wrapper.is-light .cs-ohlc-bar {
+  background: #ffffff;
+  border-color: #c7cbe8;
+  color: #334155;
+}
+
+.cs-chart-wrapper.is-light .cs-ohlc-time {
+  color: #1e293b;
+  border-right-color: #c7cbe8;
+}
+
+.cs-chart-wrapper.is-light .cs-ohlc-item em {
+  color: #334155;
+}
+
+.cs-chart-wrapper.is-light .cs-ohlc-var.is-up {
+  color: #16a34a;
+}
+
+.cs-chart-wrapper.is-light .cs-ohlc-var.is-down {
+  color: #dc2626;
+}
+
+@media (max-width: 640px) {
+  .cs-toolbar-hint {
+    display: none;
+  }
+}
+
+/* ---- En-tête OHLC placé DANS le graphique, comme sur les manuels de trading ---- */
+.cs-plot {
+  position: relative;
+}
+
+.cs-plot .cs-ohlc-bar {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  right: 70px;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.cs-plot .cs-ohlc-bar.is-up {
+  color: #16a34a;
+}
+
+.cs-plot .cs-ohlc-bar.is-down {
+  color: #dc2626;
+}
+
+.cs-chart-wrapper.is-light .cs-plot .cs-ohlc-bar {
+  background: transparent;
+  border: 0;
+}
+
+.cs-chart-wrapper.is-light .cs-plot .cs-ohlc-bar.is-up {
+  color: #15803d;
+}
+
+.cs-chart-wrapper.is-light .cs-plot .cs-ohlc-bar.is-down {
+  color: #b91c1c;
+}
+
+.cs-plot .cs-ohlc-time,
+.cs-plot .cs-ohlc-period,
+.cs-plot .cs-ohlc-item em,
+.cs-plot .cs-ohlc-unit {
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+
+.cs-plot .cs-ohlc-period {
+  font-weight: 700;
+}
+
+.cs-plot .cs-ohlc-var {
+  margin-left: 0;
+  color: inherit;
+}
+
+.cs-chart-wrapper.is-light .cs-plot .cs-ohlc-var.is-up,
+.cs-chart-wrapper.is-light .cs-plot .cs-ohlc-var.is-down {
+  color: inherit;
+}
+
+.cs-plot .cs-ohlc-idle {
+  color: #64748b;
 }

@@ -54,3 +54,7 @@ Supabase dans l'ordre, après les migrations du module utilisateurs.
 
 Les prix sont fictifs et fixes : le P&L réalisé sera normalement nul tant que
 les cours de démonstration restent fixes et qu'aucun frais n'est appliqué.
+
+## Journal des exécutions du moteur
+
+Tout achat ou vente simulé passe par `OrderBookService.placeOrder` puis `TradingService.applyFill` (seul chemin d'écriture de `trade_executions`) : aucun ordre réel, aucun achat automatique. `GET /api/trading/portfolio` ajoute à chaque exécution `cashBefore`, `cashAfter`, `positionBefore`, `positionAfter` et `averagePriceAfter`, rejoués dans l'ordre chronologique avec les mêmes écritures que `applyFill` (champs additifs : les anciens champs ne changent pas). L'onglet « Historique » les affiche sous le titre « Exécutions du moteur ».

@@ -37,6 +37,17 @@ describe('AiGameRoomService', () => {
     expect(out).toMatchObject({ role: 'AI Market Analyst', run: 2 });
   });
 
+  it('l’analyse technique de la salle est réservée aux participants et à l’enseignant, et reste vide sans prix', async () => {
+    const { service } = build();
+    const out = (await service.indicators(student, 'room-1')) as any;
+    expect(out).toMatchObject({ role: 'AI Technical Indicators', run: 2, available: true, symbol: 'XAU/USD', candles: 1 });
+    expect(out.indicators.rsi14.status).toBe('insufficient');
+    expect(out.indicators.rsi14.value).toBeNull();
+    await expect(service.indicators(outsider, 'room-1')).rejects.toBeInstanceOf(NotFoundException);
+    const teacher = { id: 't1', role: 'game_master' } as Profile;
+    await expect(service.indicators(teacher, 'room-1')).resolves.toMatchObject({ available: true });
+  });
+
   it('le coach reçoit la salle, le dernier passage et la question', async () => {
     const { service, coach } = build();
     const out = await service.askCoach(student, 'room-1', 'Pourquoi ?');

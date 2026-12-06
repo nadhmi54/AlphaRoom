@@ -245,6 +245,17 @@ export class GameRoomController {
     return this.aiService.getShockProjection(roomId, profile, shockId);
   }
 
+  /** Analyse technique de la salle (RSI, SMA, ATR, supports/résistances) sur les prix déjà joués. */
+  @Get(':roomId/ai/indicators')
+  @Auth()
+  async getAiIndicators(
+    @CurrentProfile() profile: Profile,
+    @Param('roomId') roomId: string,
+    @Query('symbol') symbol?: string,
+  ) {
+    return this.aiService.getTechnicalIndicators(roomId, profile, symbol);
+  }
+
   /** IA Trading Coach : Question-réponse pédagogique individualisée. */
   @Post(':roomId/ai/coach')
   @Auth()

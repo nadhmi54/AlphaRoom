@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import CandlestickChart from "../../../components/CandlestickChart/CandlestickChart.jsx";
+import useDailyCandles from "../../../components/CandlestickChart/useDailyCandles.js";
 import { INTERVALS, aggregateToCandles } from "../../../utils/candlestick.js";
 import { formatClock, formatPercent, formatPrice } from "./format.js";
 
@@ -7,7 +8,9 @@ const WIDTH = 1000;
 const HEIGHT = 320;
 const PAD_Y = 0.12;
 
-const MARKET_INTERVALS = ["1s", "5s", "15s", "1m", "5m"];
+// « 1J » = une bougie par jour, sur 6 mois (vraies données Binance / Yahoo) ; les autres suivent le direct.
+const DAILY = "1J";
+const MARKET_INTERVALS = ["1s", "5s", "15s", "1m", "5m", DAILY];
 
 /**
  * Graphique de marché en chandeliers japonais (candlesticks),
@@ -20,18 +23,31 @@ export default function LiveChart({
   fitLines = false,
   formatTime,
   emptyText = "Collecte des premiers prix…",
+  resetKey = "",
+  symbol = null,
 }) {
   const [hover, setHover] = useState(null);
-  const [intervalKey, setIntervalKey] = useState("5s");
+  // Par défaut : bougies journalières, comme sur un manuel de trading ; les intervalles courts montrent le direct.
+  const [intervalKey, setIntervalKey] = useState(symbol ? DAILY : "5s");
+  const wantsDaily = !fitLines && intervalKey === DAILY;
+  const dailyData = useDailyCandles(symbol, wantsDaily);
+  // Historique journalier impossible (serveur pas à jour, actif sans historique, fournisseur injoignable) :
+  // on affiche le direct à la place d'un cadre vide, et on dit pourquoi.
+  const dailyFailed =
+    wantsDaily && !dailyData.loading && dailyData.candles.length === 0 && Boolean(dailyData.error || dailyData.unavailable);
+  const daily = wantsDaily && !dailyFailed;
+  const shownKey = dailyFailed ? "5s" : intervalKey;
   const timeLabel = formatTime ?? ((t) => formatClock(t, showSeconds));
 
-  const intervalSeconds = INTERVALS[intervalKey]?.seconds ?? 5;
+  const intervalSeconds = INTERVALS[shownKey]?.seconds ?? 5;
+  const dateLabel = (sec) =>
+    new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(sec * 1000));
 
   // ── Mode Chandeliers Japonais (Marché en direct /marche) ────────────────────
   const candles = useMemo(() => {
-    if (fitLines || !points || points.length === 0) return [];
+    if (fitLines || daily || !points || points.length === 0) return [];
     return aggregateToCandles(points, intervalSeconds);
-  }, [points, intervalSeconds, fitLines]);
+  }, [points, intervalSeconds, fitLines, daily]);
 
   const priceLines = useMemo(() => {
     return lines.map((l) => ({
@@ -68,9 +84,8 @@ export default function LiveChart({
 
   // Si on est en mode marché (chandeliers japonais)
   if (!fitLines) {
-    const isUp = candles.length > 0
-      ? candles[candles.length - 1].close >= candles[0].open
-      : true;
+    const shown = daily ? dailyData.candles : candles;
+    const isUp = shown.length > 0 ? shown[shown.length - 1].close >= shown[0].open : true;
 
     return (
       <div className={`lm-chart ${isUp ? "is-up" : "is-down"}`}>
@@ -90,14 +105,31 @@ export default function LiveChart({
         </div>
 
         <div className="lm-chart-plot" data-testid="live-chart">
-          <CandlestickChart
-            candles={candles}
-            height={HEIGHT}
-            priceLines={priceLines}
-            formatTime={(sec) => timeLabel(sec * 1000)}
-            emptyText={emptyText}
-            testId="live-chart-candles"
-          />
+          {daily && dailyData.loading && dailyData.candles.length === 0 ? (
+            <div className="lm-chart lm-chart--empty" role="status">
+              Chargement des bougies journalières…
+            </div>
+          ) : (
+            <CandlestickChart
+              candles={daily ? dailyData.candles : candles}
+              height={HEIGHT}
+              priceLines={priceLines}
+              formatTime={daily ? dateLabel : (sec) => timeLabel(sec * 1000)}
+              timeMode={daily ? "day" : "clock"}
+              periodLabel={daily ? "Journalier" : shownKey}
+              emptyText={emptyText}
+              testId="live-chart-candles"
+              resetKey={`${resetKey}|${shownKey}`}
+            />
+          )}
+          {dailyFailed && (
+            <p className="lm-chart-source" role="status">
+              Bougies journalières indisponibles : {dailyData.error || dailyData.unavailable} Affichage des bougies en direct (5s).
+            </p>
+          )}
+          {daily && dailyData.source && (
+            <p className="lm-chart-source">Bougies journalières réelles · source {dailyData.source} · 6 mois</p>
+          )}
           {lines.map((line) => (
             <span
               key={line.label}

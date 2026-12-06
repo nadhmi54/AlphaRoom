@@ -27,6 +27,16 @@ export interface FillInput {
   orderId: string;
 }
 
+/** Écritures du moteur pour une exécution : de quoi relire « cash avant → cash après, position résultante ». */
+export interface ExecutionLedger {
+  cashBefore: number;
+  cashAfter: number;
+  positionBefore: number;
+  positionAfter: number;
+  /** Prix moyen de la position après l'exécution (0 si elle est soldée). */
+  averagePriceAfter: number;
+}
+
 @Injectable()
 export class TradingService {
   constructor(
@@ -142,6 +152,7 @@ export class TradingService {
       executions: history.map((execution) => ({
         ...this.executionView(execution),
         realizedPnl: performance.realizedByExecution.get(execution.id) ?? 0,
+        ...performance.ledgerByExecution.get(execution.id),
       })),
       history: { page, pageSize, total: historyTotal, pages: Math.ceil(historyTotal / pageSize) },
       stats: performance.stats,
@@ -314,6 +325,9 @@ export class TradingService {
   ) {
     const holdings = new Map<string, { quantity: number; averagePrice: number }>();
     const realizedByExecution = new Map<string, number>();
+    // Journal du moteur, exécution par exécution : cash avant/après, position avant/après, prix moyen après.
+    // Rejoué dans l'ordre chronologique avec les mêmes écritures que `applyFill` (achat : cash −, position +).
+    const ledgerByExecution = new Map<string, ExecutionLedger>();
     const equityCurve: Array<{ date: Date; value: number }> = [
       { date: portfolioCreatedAt, value: initialCash },
     ];
@@ -327,6 +341,8 @@ export class TradingService {
       const price = Number(execution.price);
       const amount = Number(execution.amount);
       const holding = holdings.get(execution.symbol) ?? { quantity: 0, averagePrice: 0 };
+      const cashBefore = cash;
+      const positionBefore = holding.quantity;
 
       if (execution.side === 'buy') {
         const nextQuantity = holding.quantity + quantity;
@@ -349,6 +365,13 @@ export class TradingService {
         cash += amount;
       }
       holdings.set(execution.symbol, holding);
+      ledgerByExecution.set(execution.id, {
+        cashBefore: this.money(cashBefore),
+        cashAfter: this.money(cash),
+        positionBefore,
+        positionAfter: holding.quantity,
+        averagePriceAfter: holding.quantity > 0 ? this.money(holding.averagePrice) : 0,
+      });
 
       const holdingsValue = [...holdings.entries()].reduce((sum, [symbol, item]) => {
         return sum + item.quantity * (prices.get(symbol) ?? 0);
@@ -362,6 +385,7 @@ export class TradingService {
     const closedTrades = profitableTrades + losingTrades;
     return {
       realizedByExecution,
+      ledgerByExecution,
       stats: {
         totalOrders: executions.length,
         buyOrders: executions.filter((execution) => execution.side === 'buy').length,

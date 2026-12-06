@@ -9,6 +9,7 @@ import { useAuth } from '../../context/useAuth.js';
 import GrHeader from './GrHeader.jsx';
 import GrPortfolio from './GrPortfolio.jsx';
 import GrChart from './GrChart.jsx';
+import RoomTechnicalPanel from '../../components/TechnicalAnalysis/RoomTechnicalPanel.jsx';
 import GrOrderBook from './GrOrderBook.jsx';
 import GrTradePanel from './GrTradePanel.jsx';
 import GrPositions from './GrPositions.jsx';
@@ -878,6 +879,9 @@ export default function GameRoomPage() {
                       events={roomData.recentEvents}
                     />
 
+                    {/* Analyse technique de la séance (repliée par défaut) : prix déjà joués seulement. */}
+                    <RoomTechnicalPanel roomId={roomData?.room?.id} symbol={symbol} />
+
                     {/* Tableau des positions personnelles de l'étudiant */}
                     <GrPositions
                       positions={portfolioData?.positions}
@@ -972,6 +976,9 @@ export default function GameRoomPage() {
                       currentPrice={roomData.market?.price}
                       events={roomData.recentEvents}
                     />
+
+                    {/* Analyse technique de la séance (repliée par défaut) : prix déjà joués seulement. */}
+                    <RoomTechnicalPanel roomId={roomData?.room?.id} symbol={symbol} />
 
                     {/* Zone de trading du propriétaire-trader : ses positions et son historique */}
                     {!isMasterRole && (

@@ -12,3 +12,9 @@ export const updatePositionProtection = (symbol, protection) =>
     method: "PATCH",
     body: { symbol, ...protection },
   });
+
+// Allocation cible par poche (matières premières / tech / pétrole) vs actuelle, plafond par actif
+// et suggestions de rééquilibrage (jamais exécutées). Paramètres facultatifs, en % :
+// { cap, reserve, commodities, tech, oil }.
+export const getTargetAllocation = (params = {}) =>
+  apiFetch("/portfolio/allocation/target", { query: params });
