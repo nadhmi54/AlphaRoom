@@ -16,6 +16,7 @@ function navItems(session, profile) {
   }
   items.push({ to: '/game-room', label: 'Game Room', end: true });
   if (session) {
+    items.push({ to: '/academy', label: 'Academy', end: true });
     const teacher = role === 'game_master' || role === 'admin';
     items.push({
       to: teacher ? '/ia/enseignant' : '/ia/mes-bilans',

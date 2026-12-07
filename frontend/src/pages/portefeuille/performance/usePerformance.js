@@ -1,62 +1,61 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../services/apiClient.js";
-import { getPerformance, getPerformanceHistory } from "../../../services/performanceService.js";
+import { getPerformanceSession } from "../../../services/performanceService.js";
 
-const describeError = (error) =>
-  error instanceof ApiError && error.status === 401
-    ? "Connectez-vous pour consulter les indicateurs de performance."
-    : error.message || "Impossible de charger les indicateurs de performance.";
+const SESSION_REFRESH_MS = 5_000;
 
 /**
- * Charge les indicateurs courants et l'historique quotidien d'un portefeuille.
- *
- * Les deux appels partent ensemble : le graphique et les cartes proviennent du
- * même rafraîchissement, donc jamais d'un mélange de deux états. Les réponses
- * périmées sont ignorées (même schéma que `usePositions`).
- *
- * Pas de rafraîchissement automatique : ces chiffres ne bougent qu'une fois par
- * jour, au passage du job de snapshot. `reload` sert au bouton « Actualiser ».
+ * Charge exclusivement les indicateurs et les relevés de la séance intraday.
+ * La séance est actualisée périodiquement afin de faire apparaître les nouveaux
+ * trades et les échantillons capturés pendant qu'une position reste ouverte.
  */
 export default function usePerformance(portfolioId) {
-  const [metrics, setMetrics] = useState(null);
-  const [history, setHistory] = useState(null);
+  const [session, setSession] = useState(null);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requestId = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     if (!portfolioId) {
-      setMetrics(null);
-      setHistory(null);
+      setSession(null);
+      setSessionUnavailable(false);
+      setError("");
       setLoading(false);
       return;
     }
     const id = ++requestId.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
-      const [nextMetrics, nextHistory] = await Promise.all([
-        getPerformance(portfolioId),
-        getPerformanceHistory(portfolioId),
-      ]);
+      const nextSession = await getPerformanceSession(portfolioId);
       if (id !== requestId.current) return;
-      setMetrics(nextMetrics);
-      setHistory(nextHistory);
+      setSession(nextSession);
+      setSessionUnavailable(false);
       setError("");
     } catch (requestError) {
       if (id !== requestId.current) return;
-      setError(describeError(requestError));
+      setSession(null);
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        setError("Connectez-vous pour consulter les indicateurs de la séance.");
+        setSessionUnavailable(false);
+      } else {
+        setError("");
+        setSessionUnavailable(true);
+      }
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current && !silent) setLoading(false);
     }
   }, [portfolioId]);
 
   useEffect(() => {
     load();
+    const timer = window.setInterval(() => load({ silent: true }), SESSION_REFRESH_MS);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   useEffect(() => () => {
     requestId.current += 1;
   }, []);
 
-  return { metrics, history, loading, error, reload: load };
+  return { session, sessionUnavailable, loading, error, reload: load };
 }

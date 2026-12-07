@@ -77,6 +77,21 @@
   color: #7e8798;
 }
 
+.pf-kpi-formula {
+  margin-top: auto;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #7e8798;
+}
+.pf-kpi-formula summary {
+  cursor: pointer;
+  color: #9ca5b7;
+  font-weight: 600;
+}
+.pf-kpi-formula p {
+  margin: 6px 0 0;
+}
+
 .pf-notice {
   margin: 0;
   padding: 12px 14px;
@@ -91,4 +106,82 @@
 /* Repères de volatilité sous la courbe (réutilise la grille d'EquityPanel). */
 .pf-volatility {
   margin: 0;
+}
+
+/* Sélecteur 1 min / 5 min / 15 min / 1 h au-dessus des bougies. */
+.pf-intervals {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.pf-interval {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font: 600 11px "JetBrains Mono", monospace;
+  color: #8e97a8;
+  cursor: pointer;
+}
+.pf-interval[aria-pressed="true"] {
+  background: rgba(217, 184, 119, 0.16);
+  color: #e7ebf3;
+}
+
+.pf-candle-ohlc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 28px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #818b9e;
+  font: 500 11px "JetBrains Mono", monospace;
+}
+.pf-candle-ohlc strong {
+  padding-right: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+.pf-candle-plot {
+  width: 100%;
+  height: 280px;
+  overflow: hidden;
+}
+.pf-candle-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pf-candle-grid {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+.pf-candle-axis {
+  fill: #818b9e;
+  font: 11px "JetBrains Mono", monospace;
+}
+.pf-candle-reference {
+  stroke: #d9b877;
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+.pf-candle {
+  cursor: crosshair;
+}
+.pf-candle-empty {
+  display: grid;
+  min-height: 280px;
+  place-items: center;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  color: #818b9e;
+  font-size: 13px;
+  text-align: center;
 }

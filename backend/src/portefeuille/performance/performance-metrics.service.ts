@@ -82,12 +82,16 @@ export class PerformanceMetricsService {
   }
 
   /**
-   * Ratio de Sharpe annualisé : (rendement excédentaire moyen / écart-type) × √252.
-   * `riskFreeRate` est un taux **annualisé** ; il est ramené au pas journalier
-   * avant d'être retranché aux rendements. Sans dispersion, le ratio vaut 0
-   * (un dénominateur nul produirait `Infinity`).
+   * Ratio de Sharpe : (rendement excédentaire moyen / écart-type), annualisé par
+   * défaut (× √252). `riskFreeRate` est un taux **annualisé** ; il est ramené au
+   * pas de la série avant d'être retranché aux rendements. Sans dispersion, le
+   * ratio vaut 0 (un dénominateur nul produirait `Infinity`).
+   *
+   * `annualize = false` renvoie le ratio brut de la série, sans facteur √252 :
+   * c'est ce qu'on veut pour une **séance intraday**, qu'on ne peut pas
+   * annualiser avec la convention des 252 séances.
    */
-  computeSharpeRatio(returns: number[], riskFreeRate = 0): number {
+  computeSharpeRatio(returns: number[], riskFreeRate = 0, annualize = true): number {
     if (returns.length < 2) return 0;
     const dailyRiskFreeRate = riskFreeRate / TRADING_DAYS_PER_YEAR;
     const excess = returns.map((value) => value - dailyRiskFreeRate);
@@ -96,7 +100,25 @@ export class PerformanceMetricsService {
       excess.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (excess.length - 1);
     const deviation = Math.sqrt(variance);
     if (deviation === 0) return 0;
-    return (mean / deviation) * Math.sqrt(TRADING_DAYS_PER_YEAR);
+    const ratio = mean / deviation;
+    return annualize ? ratio * Math.sqrt(TRADING_DAYS_PER_YEAR) : ratio;
+  }
+
+  /**
+   * Volatilité d'une **séance** : écart-type des rendements intraday, sans
+   * annualisation (une séance ne s'annualise pas par √252). Vaut 0 tant qu'il y
+   * a moins de deux rendements.
+   */
+  computeSessionVolatility(returns: number[]): number {
+    return this.computeVolatility(returns, false);
+  }
+
+  /**
+   * Ratio de Sharpe d'une **séance** : version non annualisée de
+   * `computeSharpeRatio`.
+   */
+  computeSessionSharpeRatio(returns: number[], riskFreeRate = 0): number {
+    return this.computeSharpeRatio(returns, riskFreeRate, false);
   }
 
   private mean(values: number[]): number {
