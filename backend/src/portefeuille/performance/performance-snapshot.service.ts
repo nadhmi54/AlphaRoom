@@ -139,6 +139,70 @@ export class PerformanceSnapshotService {
   }
 
   /**
+   * Remplit l'historique d'un portefeuille avec des snapshots synthétiques sur
+   * les `days` derniers jours (hors jour courant). Destiné au développement et
+   * aux démonstrations : le job quotidien n'enregistre qu'une ligne par jour,
+   * il faudrait sinon attendre plusieurs jours pour voir les indicateurs.
+   *
+   * La série est une marche aléatoire depuis le capital initial jusqu'à la
+   * valorisation actuelle, pour que la courbe et les ratios soient crédibles.
+   * Chaque snapshot est calculé avec les données disponibles jusqu'à ce jour,
+   * exactement comme le ferait le job quotidien.
+   */
+  async seedHistory(portfolio: TradingPortfolio, days: number): Promise<{ created: number }> {
+    const count = Math.max(2, Math.min(365, Math.floor(days)));
+    const valuation = await this.valuation.valuate(portfolio);
+    const targetValue = valuation.totalValue;
+    const startValue = Number(portfolio.initialCash) > 0 ? Number(portfolio.initialCash) : targetValue * 0.9;
+
+    // Marche aléatoire avec une dérive qui ramène la dernière valeur à targetValue.
+    const dailyDrift = Math.pow(targetValue / startValue, 1 / count) - 1;
+    const rawValues: number[] = [];
+    let value = startValue;
+    for (let i = 0; i < count; i += 1) {
+      const noise = (Math.random() - 0.5) * 0.06; // ±3 % par jour
+      value *= 1 + dailyDrift + noise;
+      rawValues.push(value);
+    }
+    // Ajustement final pour que la dernière valeur coïncide avec la valorisation.
+    const scale = targetValue / rawValues[rawValues.length - 1];
+    const values = rawValues.map((v) => Math.round(v * scale * 100) / 100);
+
+    const now = new Date();
+    let created = 0;
+    for (let i = 0; i < count; i += 1) {
+      const day = new Date(now);
+      day.setDate(day.getDate() - (count - i));
+      const dateStr = day.toISOString().slice(0, 10);
+
+      // On ne recalcule qu'avec les points disponibles jusqu'à ce jour.
+      const seriesValues = values.slice(0, i + 1);
+      const dayValue = seriesValues[seriesValues.length - 1];
+      const metrics = this.computeMetrics(seriesValues, dateStr, dayValue);
+
+      const existing = await this.snapshots.findOne({
+        where: { portfolioId: portfolio.id, date: dateStr },
+      });
+      const snapshot = existing ?? this.snapshots.create({
+        portfolioId: portfolio.id,
+        date: dateStr,
+      });
+
+      snapshot.totalValue = metrics.totalValue.toFixed(2);
+      snapshot.dailyReturn = this.toColumn(metrics.dailyReturn);
+      snapshot.volatilityAnnualized = this.toColumn(metrics.volatilityAnnualized);
+      snapshot.maxDrawdown = this.toColumn(metrics.maxDrawdown);
+      snapshot.var95 = this.toColumn(metrics.var95);
+      snapshot.sharpeRatio = this.toColumn(metrics.sharpeRatio);
+
+      await this.snapshots.save(snapshot);
+      created += 1;
+    }
+
+    return { created };
+  }
+
+  /**
    * Série de valeurs à utiliser : l'historique enregistré (hors jour courant)
    * suivi de la valorisation du moment. Le point du jour est ainsi toujours à
    * jour, que le snapshot ait déjà été écrit ou non.

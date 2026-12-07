@@ -4,7 +4,11 @@ import { OrderBookMark } from '../order-book/order-book-mark.entity.js';
 import { PriceSource } from '../positions/price-source.js';
 import { TradingPortfolio } from '../trading/portfolio.entity.js';
 import { TradingPosition } from '../trading/position.entity.js';
+import { TradeExecution } from '../trading/trade-execution.entity.js';
 import { PerformanceController } from './performance.controller.js';
+import { PerformanceIntradayValue } from './performance-intraday-value.entity.js';
+import { PerformanceIntradayRecorder } from './performance-intraday.recorder.js';
+import { PerformanceIntradayService } from './performance-intraday.service.js';
 import { PerformanceMetricsService } from './performance-metrics.service.js';
 import { PerformanceService } from './performance.service.js';
 import { PerformanceSnapshotCron } from './performance-snapshot.cron.js';
@@ -13,17 +17,20 @@ import { PerformanceSnapshotService } from './performance-snapshot.service.js';
 import { PortfolioValuationService } from './portfolio-valuation.service.js';
 
 /**
- * Module M3 — Performance & risque. Il porte la seule table qui lui appartient
- * (`performance_snapshots`) et lit en lecture seule celles du module
- * portefeuille (`trading_portfolios`, `trading_positions`, `order_book_marks`) :
- * il ne les modifie jamais.
+ * Module M3 — Performance & risque. Il porte ses propres tables
+ * (`performance_snapshots` pour l'historique quotidien, `performance_intraday_values`
+ * pour la séance) et lit en lecture seule celles du module portefeuille
+ * (`trading_portfolios`, `trading_positions`, `trade_executions`,
+ * `order_book_marks`) : il ne les modifie jamais.
  */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       PerformanceSnapshot,
+      PerformanceIntradayValue,
       TradingPortfolio,
       TradingPosition,
+      TradeExecution,
       OrderBookMark,
     ]),
   ],
@@ -32,8 +39,10 @@ import { PortfolioValuationService } from './portfolio-valuation.service.js';
     PerformanceMetricsService,
     PortfolioValuationService,
     PerformanceSnapshotService,
+    PerformanceIntradayService,
     PerformanceService,
     PerformanceSnapshotCron,
+    PerformanceIntradayRecorder,
     // `PriceSource` appartient au module M2, qui ne l'exporte pas. On le
     // redéclare ici pour appliquer exactement la même règle de prix sans
     // modifier le module existant : la classe est sans état, une seconde
