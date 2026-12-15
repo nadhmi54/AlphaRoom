@@ -11,7 +11,7 @@ describe('Features', () => {
         <Features />
       </MemoryRouter>,
     );
-    expect(MODULES).toHaveLength(3);
+    expect(MODULES).toHaveLength(4);
     MODULES.forEach((module) => {
       expect(screen.getByText(module.title)).toBeInTheDocument();
     });

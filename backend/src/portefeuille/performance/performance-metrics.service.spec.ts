@@ -112,3 +112,31 @@ describe('PerformanceMetricsService.computeSharpeRatio', () => {
     expect(metrics.computeSharpeRatio([0.02])).toBe(0);
   });
 });
+
+// Indicateurs « instantanés » d'une séance : mêmes formules, sans le facteur
+// d'annualisation √252 (une séance ne s'annualise pas par la convention des
+// 252 jours ouvrés).
+describe('PerformanceMetricsService — séance (non annualisé)', () => {
+  it('computeSessionVolatility est l’écart-type brut, sans racine de 252', () => {
+    // [0.01, -0.01] : variance échantillon 0.0002, écart-type 0.01414214.
+    expect(metrics.computeSessionVolatility([0.01, -0.01])).toBeCloseTo(Math.sqrt(0.0002), 8);
+    // Série constante ou trop courte : volatilité nulle.
+    expect(metrics.computeSessionVolatility([0.01, 0.01])).toBe(0);
+    expect(metrics.computeSessionVolatility([])).toBe(0);
+    expect(metrics.computeSessionVolatility([0.02])).toBe(0);
+  });
+
+  it('computeSessionSharpeRatio renvoie le rapport brut de la série', () => {
+    const returns = [0.02, -0.01, 0.03, -0.02, 0.01];
+    // Moyenne 0.006 ; écart-type échantillon 0.02073644 ; rapport ≈ 0.28934.
+    expect(metrics.computeSessionSharpeRatio(returns)).toBeCloseTo(0.28934, 4);
+  });
+
+  it('computeSharpeRatio avec annualize=false équivaut à la version séance', () => {
+    const returns = [0.01, -0.02, 0.015, -0.005, 0.02];
+    expect(metrics.computeSharpeRatio(returns, 0, false)).toBeCloseTo(
+      metrics.computeSessionSharpeRatio(returns),
+      10,
+    );
+  });
+});

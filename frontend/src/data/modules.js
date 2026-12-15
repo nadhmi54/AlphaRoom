@@ -31,6 +31,18 @@ export const MODULES = [
     path: '/game-room',
   },
   {
+    id: 'academy',
+    number: 'M3',
+    title: 'AlphaRoom Academy',
+    role: 'Étudiant',
+    question: 'Comment monter en compétences sur les marchés et la finance ?',
+    description:
+      'Progresse à ton rythme : cours, quiz et missions pédagogiques. Débloque du contenu et gagne des badges au fil de ta progression.',
+    tags: ['Cours', 'Quiz', 'Missions', 'Badges'],
+    accent: '#8b7bf7',
+    path: '/academy',
+  },
+  {
     id: 'actuariat',
     number: 'M6',
     title: "Actuariat & Risque d'Assurance",

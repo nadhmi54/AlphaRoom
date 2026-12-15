@@ -1,5 +1,6 @@
-import PerformanceHistoryChart from "./PerformanceHistoryChart.jsx";
+import PerformanceCandles from "./PerformanceCandles.jsx";
 import usePerformance from "./usePerformance.js";
+import { buildInsights } from "./performanceInsights.js";
 import "./PerformanceDashboard.css";
 
 const money = (value) =>
@@ -9,32 +10,21 @@ const money = (value) =>
     maximumFractionDigits: 2,
   }).format(value ?? 0);
 
-const decimal = (value, digits = 2) =>
-  new Intl.NumberFormat("fr-FR", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value ?? 0);
-
-const percent = (value) => `${decimal(Math.abs(value ?? 0) * 100)} %`;
-
-/** La VaR et le drawdown sont des pertes : on les affiche signées négatives. */
-const loss = (value) => (value === null || value === undefined ? null : `−${percent(value)}`);
-
-const dayLabel = (value) =>
-  value
-    ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(`${value}T00:00:00`))
+const timeLabel = (timestamp) =>
+  timestamp
+    ? new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        .format(new Date(timestamp * 1000))
     : "";
 
 /**
  * Indicateurs de performance et de risque du portefeuille (module M3).
  *
- * Les quatre chiffres viennent de `GET /api/portfolios/:id/performance`, calculé
- * à la volée à partir de l'historique des snapshots quotidiens. Un indicateur
- * qui demande plus de recul que l'historique disponible reste affiché « — » :
- * on montre qu'il manque des données plutôt que d'inventer un chiffre.
+ * Les quatre indicateurs et la courbe utilisent exclusivement les relevés
+ * intraday pris après les trades et pendant les positions ouvertes.
  */
 export default function PerformanceDashboard({ portfolioId, initialCash }) {
-  const { metrics, history, loading, error, reload } = usePerformance(portfolioId);
+  const { session, sessionUnavailable, loading, error, reload } =
+    usePerformance(portfolioId);
 
   if (!portfolioId) {
     return (
@@ -60,56 +50,21 @@ export default function PerformanceDashboard({ portfolioId, initialCash }) {
     );
   }
 
-  const cards = [
-    {
-      key: "volatilityAnnualized",
-      label: "Volatilité annualisée",
-      value:
-        metrics?.volatilityAnnualized === null || metrics?.volatilityAnnualized === undefined
-          ? null
-          : `${percent(metrics.volatilityAnnualized)}`,
-      hint: "Écart-type des rendements journaliers ramené à l’année (× √252).",
-      tone: "",
-    },
-    {
-      key: "maxDrawdown",
-      label: "Max drawdown",
-      value: loss(metrics?.maxDrawdown),
-      hint: "Pire baisse depuis un plus haut de la valeur du portefeuille.",
-      tone: "is-down",
-    },
-    {
-      key: "var95",
-      label: "VaR 95 %",
-      value: loss(metrics?.var95),
-      hint: "Perte journalière au quantile 5 % des rendements passés (méthode historique).",
-      tone: "is-down",
-    },
-    {
-      key: "sharpeRatio",
-      label: "Ratio de Sharpe",
-      value:
-        metrics?.sharpeRatio === null || metrics?.sharpeRatio === undefined
-          ? null
-          : decimal(metrics.sharpeRatio),
-      hint: "Rendement excédentaire rapporté à la volatilité, annualisé.",
-      tone:
-        metrics?.sharpeRatio > 0 ? "is-up" : metrics?.sharpeRatio < 0 ? "is-down" : "",
-    },
-  ];
-
-  const missing = cards.filter((card) => card.value === null);
+  const insights = buildInsights(session);
+  const lastSample = session?.samples?.at(-1);
 
   return (
     <div className="pf" aria-busy={loading}>
-      <section className="m1-card pf-panel" aria-label="Indicateurs de performance">
+      <section className="m1-card pf-panel" aria-label="Indicateurs intraday de performance">
         <div className="m1-card-heading">
           <div>
-            <span className="ck-eyebrow">RISQUE</span>
+            <span className="ck-eyebrow">SÉANCE EN COURS</span>
             <h3>
-              Indicateurs de performance
-              {metrics && metrics.observations > 0 && (
-                <span>{metrics.observations} jour{metrics.observations > 1 ? "s" : ""} de données</span>
+              Indicateurs instantanés
+              {session && (
+                <span>
+                  {session.observations} relevé{session.observations === 1 ? "" : "s"} aujourd’hui
+                </span>
               )}
             </h3>
           </div>
@@ -118,49 +73,60 @@ export default function PerformanceDashboard({ portfolioId, initialCash }) {
           </button>
         </div>
 
-        {loading && !metrics && <p className="pf-state">Calcul des indicateurs…</p>}
+        {loading && !session && <p className="pf-state">Chargement des relevés de la séance…</p>}
 
-        {metrics && (
+        {session && (
           <>
             <p className="pf-summary">
               <span>
-                Valeur au {dayLabel(metrics.asOf)} : <strong>{money(metrics.totalValue)}</strong>
+                Dernière valeur observée{lastSample ? ` à ${timeLabel(lastSample.t)}` : ""} :{" "}
+                <strong>{money(session.totalValue)}</strong>
               </span>
-              {metrics.dailyReturn !== null && (
-                <em className={metrics.dailyReturn >= 0 ? "is-up" : "is-down"}>
-                  {metrics.dailyReturn >= 0 ? "+" : "−"}
-                  {percent(metrics.dailyReturn)} sur la journée
-                </em>
-              )}
+              <em>Calculs basés uniquement sur les relevés de cette séance</em>
             </p>
 
             <ul className="pf-kpis">
-              {cards.map((card) => (
-                <li key={card.key} className="pf-kpi" data-available={card.value !== null}>
-                  <span className="pf-kpi-label">{card.label}</span>
-                  <strong className={`pf-kpi-value ${card.tone}`}>{card.value ?? "—"}</strong>
+              {insights.map((insight) => (
+                <li key={insight.key} className="pf-kpi" data-available={insight.available}>
+                  <span className="pf-kpi-label">{insight.label}</span>
+                  <strong
+                    className={`pf-kpi-value ${
+                      insight.key === "sharpeRatio" && insight.rawValue < 0 ? "is-down" : ""
+                    }`}
+                  >
+                    {insight.available ? insight.display : "—"}
+                  </strong>
                   <span className="pf-kpi-hint">
-                    {card.value === null
-                      ? "Pas encore assez d’historique pour ce calcul."
-                      : card.hint}
+                    {insight.available ? insight.explanation : insight.pendingHint}
                   </span>
+                  <details className="pf-kpi-formula">
+                    <summary>Comment c’est calculé</summary>
+                    <p>{insight.formula}</p>
+                  </details>
                 </li>
               ))}
             </ul>
 
-            {missing.length > 0 && (
+            {insights.some((insight) => !insight.available) && (
               <p className="pf-notice">
-                {missing.length} indicateur{missing.length > 1 ? "s" : ""} encore indisponible
-                {missing.length > 1 ? "s" : ""} : la volatilité, le drawdown, la VaR et le Sharpe
-                se calculent sur les snapshots quotidiens, enregistrés automatiquement une fois par
-                jour. Il en faut au moins deux pour que la courbe et les ratios apparaissent.
+                Les valeurs se recalculent à chaque nouveau relevé. Un trade déclenche un point ; si
+                une position reste ouverte, un autre relevé est pris toutes les 15 secondes. Chaque
+                indicateur apparaît dès que ses données minimales sont disponibles.
               </p>
             )}
           </>
         )}
       </section>
 
-      <PerformanceHistoryChart history={history} referenceValue={initialCash} />
+      {sessionUnavailable && (
+        <p className="pf-notice" role="status">
+          Les relevés intraday sont temporairement indisponibles. Vérifiez que la migration
+          « performance_intraday_values » a été appliquée à Supabase. Aucun indicateur historique
+          n’est utilisé en remplacement.
+        </p>
+      )}
+
+      <PerformanceCandles samples={session?.samples ?? []} referenceValue={initialCash} />
     </div>
   );
 }
