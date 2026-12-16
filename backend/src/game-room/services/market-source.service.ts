@@ -568,6 +568,7 @@ function symbolSeed(base: number, symbol: string): number {
   return h;
 }
 
+
 /** Interpolation linéaire d'une série indexée en secondes de simulation. */
 export function interpolate(points: DatasetPoint[], elapsed: number): number {
   if (points.length === 0) return 0;
