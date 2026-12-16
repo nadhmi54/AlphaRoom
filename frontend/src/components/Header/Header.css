@@ -217,6 +217,15 @@
   right: 0;
 }
 
+.ar-nav__links a.ar-nav__stress {
+  color: var(--ar-accent);
+  font-weight: 600;
+}
+
+.ar-nav__links a.ar-nav__stress:hover {
+  color: var(--ar-accent-2);
+}
+
 .ar-nav__actions {
   display: flex;
   align-items: center;
