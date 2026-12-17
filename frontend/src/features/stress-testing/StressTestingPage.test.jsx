@@ -758,7 +758,7 @@ const AI_GRID = {
 const AI_XAI = {
   status: 'SCOPE_F_XAI_FROZEN',
   stamp: '2026-12-06T00:00:00+00:00',
-  level: 'global',
+  level: 'global_and_local',
   snapshot: {
     snapshotId: 'SNAPSHOT_2026-12-05',
     computedBy: 'phase_2b lab (Python, in-memory)',
@@ -953,11 +953,17 @@ const AI_XAI = {
   },
   provenance: {
     mechanism:
-      'Global (level 1) frozen explanations computed at the lab from the same deterministic training runs as the stress grid: ridge/lasso raw coefficients + |coefficient| x std importance, tree families Gini/gain feature importances, baselines = training-bank constants; islamic = real 2015-2025 rules (mean/median years, NPL S6 peak year). No SHAP, no local explanations, no computation at request time.',
+      'Global and local frozen XAI computed at the lab from the same deterministic training runs as the stress grid: ridge/lasso raw coefficients + |coefficient| x std importance, tree families Gini/gain feature importances, baselines = training-bank constants; SHAP (LinearExplainer/TreeExplainer) global mean(|SHAP|) and local values for every complete test instance; LIME (LimeTabularExplainer, deterministic seed) local explanations for the same test instances; islamic = real 2015-2025 rules (mean/median years, NPL S6 peak year). No computation at request time.',
     computedAtLab: 'phase_2b scope_f.py, in memory, 2026-12-06',
     modelsIdenticalToGrid: true,
-    noShap: true,
-    noLocalExplanations: true,
+    hasShap: true,
+    hasLime: true,
+    hasLocalExplanations: true,
+    shapVersion: '0.54.1',
+    limeVersion: '0.2.0.1',
+    shapSeed: 20261206,
+    limeSeed: 20261206,
+    limeNumSamples: 500,
     noLiveInference: true,
     noTuning: true,
     noSelection: true,
@@ -966,6 +972,67 @@ const AI_XAI = {
     frozen: true,
   },
 };
+
+const POST_HOC_FEATURES = [
+  'gdp_growth',
+  'unemployment_rate',
+  'real_estate_growth',
+  'long_term_rate',
+  'log_total_exposure',
+  'irb_share',
+];
+
+for (const target of AI_XAI.conventional) {
+  for (const family of Object.values(target.families)) {
+    const features = (index) => POST_HOC_FEATURES.map((feature) => ({ feature, value: index }));
+    const shapLocal = (instanceId, bankId, sign) => ({
+      instanceId,
+      bankId,
+      period: '2024',
+      features: features(1),
+      prediction: 0.0254,
+      baseValue: 0.0145,
+      contributions: POST_HOC_FEATURES.map((feature, index) => ({
+        feature,
+        value: sign * (index + 1) * 0.001,
+      })),
+    });
+    const limeLocal = (instanceId, bankId, sign) => ({
+      instanceId,
+      bankId,
+      period: '2024',
+      features: features(1),
+      prediction: 0.0254,
+      intercept: 0.0145,
+      localPrediction: 0.0254,
+      r2: 0.91,
+      contributions: POST_HOC_FEATURES.map((feature, index) => ({
+        feature,
+        value: sign * (index + 1) * 0.001,
+      })),
+    });
+    family.shap = {
+      method: 'SHAP TreeExplainer; global = mean(|SHAP|) over the complete training rows',
+      baseValue: 0.0145,
+      globalImportance: POST_HOC_FEATURES.map((feature, index) => ({
+        feature,
+        importance: (index + 1) * 0.001,
+      })),
+      localExplanations: [
+        shapLocal('BANK-A:2024', 'BANK-A', 1),
+        shapLocal('BANK-B:2024', 'BANK-B', -1),
+      ],
+    };
+    family.lime = {
+      method:
+        'LIME LimeTabularExplainer (regression, discretize_continuous=False, random_state=20261206, num_samples=500, num_features=6)',
+      localExplanations: [
+        limeLocal('BANK-A:2024', 'BANK-A', 1),
+        limeLocal('BANK-B:2024', 'BANK-B', -1),
+      ],
+    };
+  }
+}
 
 const METADATA = {
   dataset: {
@@ -1198,14 +1265,21 @@ describe('StressTestingPage', () => {
     expect(screen.getAllByText('PENDING').length).toBeGreaterThan(0);
     expect(screen.getByText('Validé sur données réelles')).toBeInTheDocument();
 
-    // Scope F : explications XAI globales figées + règles islamiques réelles.
+    // Scope F : explications XAI globales et locales figées + règles islamiques réelles.
     expect(
-      screen.getByText('Explication du modèle (XAI figé — niveau 1 global)'),
+      screen.getByText('Explication du modèle (XAI figé — global + local SHAP/LIME)'),
     ).toBeInTheDocument();
     expect(screen.getByText('SCOPE_F_XAI_FROZEN')).toBeInTheDocument();
     expect(screen.getByText(/gdp_growth \(\+0\.0034\)/)).toBeInTheDocument();
     expect(screen.getAllByText(/log_total_exposure \(\+0\.0020\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/32 real training banks/).length).toBeGreaterThan(0);
+    expect(screen.getByText('SHAP & LIME — explications locales figées')).toBeInTheDocument();
+    expect(screen.getByLabelText('Instance locale stage3_share_total')).toHaveValue(
+      'BANK-A:2024',
+    );
+    expect(screen.getAllByText(/gdp_growth \(\+0\.0010\)/).length).toBeGreaterThan(0);
+    expect(screen.getByText('SHAP figé')).toBeInTheDocument();
+    expect(screen.getByText('LIME figé')).toBeInTheDocument();
     expect(screen.getByText(/S6 : 0\.7500 \(2025\) → 0\.9500 \(pic 2018\)/)).toBeInTheDocument();
     expect(screen.getByText(/pooled real islamic panel/)).toBeInTheDocument();
 

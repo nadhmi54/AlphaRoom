@@ -413,7 +413,7 @@ describe('AiStressTestingService', () => {
     const xai = service.getXaiExplanations();
     expect(xai.status).toBe('SCOPE_F_XAI_FROZEN');
     expect(xai.stamp).toBe('2026-12-06T00:00:00+00:00');
-    expect(xai.level).toBe('global');
+    expect(xai.level).toBe('global_and_local');
     expect(xai.modelFeatures).toEqual([
       'gdp_growth',
       'unemployment_rate',
@@ -579,8 +579,9 @@ describe('AiStressTestingService', () => {
       p2bC52_54_55: 'PENDING',
       realDataValidated: false,
     });
-    expect(xai.provenance.noShap).toBe(true);
-    expect(xai.provenance.noLocalExplanations).toBe(true);
+    expect(xai.provenance.hasShap).toBe(true);
+    expect(xai.provenance.hasLime).toBe(true);
+    expect(xai.provenance.hasLocalExplanations).toBe(true);
     expect(xai.provenance.noLiveInference).toBe(true);
     expect(xai.provenance.noTuning).toBe(true);
     expect(xai.provenance.noSelection).toBe(true);
@@ -588,10 +589,77 @@ describe('AiStressTestingService', () => {
     expect(xai.provenance.noPersistence).toBe(true);
     expect(xai.provenance.modelsIdenticalToGrid).toBe(true);
     expect(xai.provenance.frozen).toBe(true);
+    expect(xai.provenance.shapVersion).toBe('0.54.1');
+    expect(xai.provenance.limeVersion).toBe('0.2.0.1');
+    expect(xai.provenance.shapSeed).toBe(20261206);
+    expect(xai.provenance.limeSeed).toBe(20261206);
+    expect(xai.provenance.limeNumSamples).toBe(500);
     expect(xai.provenance.computedAtLab).toContain('2026-12-06');
-    expect(xai.provenance.mechanism).toContain('No SHAP');
+    expect(xai.provenance.mechanism).toContain('SHAP');
+    expect(xai.provenance.mechanism).toContain('LIME');
+    expect(xai.provenance.mechanism).toContain('No computation at request time');
     expect(xai.snapshot.backendNeverComputes).toBe(true);
     expect(xai.snapshot.authorizedScopes).toContain('SCOPE_F');
+  });
+
+  it('sert les explications SHAP et LIME figées pour les 7 cibles et 5 familles', () => {
+    const xai = service.getXaiExplanations();
+    const features = [
+      'gdp_growth',
+      'unemployment_rate',
+      'real_estate_growth',
+      'long_term_rate',
+      'log_total_exposure',
+      'irb_share',
+    ];
+    for (const target of xai.conventional) {
+      for (const family of Object.values(target.families)) {
+        expect(family.shap.method).toContain('SHAP');
+        expect(family.lime.method).toContain('LIME');
+        expect(family.shap.globalImportance.map((f) => f.feature)).toEqual(
+          features,
+        );
+        for (const item of family.shap.globalImportance) {
+          expect(item.importance).toBeGreaterThanOrEqual(0);
+          expect(Number.isFinite(item.importance)).toBe(true);
+        }
+        expect(family.shap.localExplanations.length).toBeGreaterThan(0);
+        expect(family.lime.localExplanations).toHaveLength(
+          family.shap.localExplanations.length,
+        );
+        for (
+          let i = 0;
+          i < family.shap.localExplanations.length;
+          i += 1
+        ) {
+          const shapLocal = family.shap.localExplanations[i];
+          const limeLocal = family.lime.localExplanations[i];
+          expect(limeLocal.instanceId).toBe(shapLocal.instanceId);
+          expect(shapLocal.features.map((f) => f.feature)).toEqual(features);
+          expect(shapLocal.contributions.map((f) => f.feature)).toEqual(
+            features,
+          );
+          expect(limeLocal.contributions.map((f) => f.feature)).toEqual(
+            features,
+          );
+          const reconstructed =
+            shapLocal.baseValue +
+            shapLocal.contributions.reduce((sum, f) => sum + f.value, 0);
+          expect(reconstructed).toBeCloseTo(shapLocal.prediction, 3);
+          expect(limeLocal.r2).toBeGreaterThanOrEqual(0);
+          expect(limeLocal.r2).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+    const stage3 = xai.conventional[0];
+    expect(
+      stage3.families.ridge.shap.localExplanations.length,
+    ).toBe(32);
+    for (const target of xai.conventional.slice(1)) {
+      for (const family of Object.values(target.families)) {
+        expect(family.lime.localExplanations).toHaveLength(12);
+      }
+    }
   });
 
   it('retourne des copies XAI : muter la réponse ne modifie pas le snapshot', () => {

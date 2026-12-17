@@ -439,19 +439,128 @@ function xaiFamilySentence(familyName, family, targetName) {
   return `${familyName} (ensemble d'arbres) : feature la plus influente = ${top.feature} (importance ${xaiNum(top.importance)}) — pas de coefficient signé : les arbres donnent un poids, pas un sens.`;
 }
 
+function signedNum(value, digits = 4) {
+  if (value === null || value === undefined) return 'n/d';
+  const number = Number(value);
+  return `${number >= 0 ? '+' : '−'}${Math.abs(number).toFixed(digits)}`;
+}
+
+function contributionList(contributions, count = 6) {
+  return [...(contributions || [])]
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+    .slice(0, count)
+    .map((item) => `${item.feature} (${signedNum(item.value)})`)
+    .join(' · ');
+}
+
+function PostHocXai({ target, instanceId, onSelectInstance }) {
+  const families = XAI_FAMILIES.map((name) => [name, target.families?.[name]]).filter(
+    ([, family]) => family,
+  );
+  const instances = families[0]?.[1]?.shap?.localExplanations || [];
+  if (instances.length === 0) return null;
+  const selectedId = instances.some((item) => item.instanceId === instanceId)
+    ? instanceId
+    : instances[0].instanceId;
+  const selectedShap = families[0][1].shap.localExplanations.find(
+    (item) => item.instanceId === selectedId,
+  );
+  const featureValues = (selectedShap?.features || [])
+    .map((item) => `${item.feature}=${xaiNum(item.value)}`)
+    .join(' · ');
+
+  return (
+    <div className="ar-st__posthoc">
+      <h4 className="ar-st__subtitle">SHAP &amp; LIME — explications locales figées</h4>
+      <p className="ar-st__hint">
+        Toutes les instances de test complètes sont expliquées par SHAP et LIME pour les 5
+        familles. Les valeurs sont figées dans le snapshot, aucun calcul à la requête.
+      </p>
+      <label>
+        Instance locale{' '}
+        <select
+          aria-label={`Instance locale ${target.target}`}
+          value={selectedId}
+          onChange={(event) => onSelectInstance(target.target, event.target.value)}
+        >
+          {instances.map((instance) => (
+            <option key={instance.instanceId} value={instance.instanceId}>
+              {instance.bankId} ({instance.period})
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="ar-st__hint">
+        Valeurs de l’instance : <span className="ar-st__mono">{featureValues || 'n/d'}</span>
+      </p>
+      <div className="ar-st__tablewrap">
+        <table className="ar-st__table">
+          <thead>
+            <tr>
+              <th>Famille</th>
+              <th>SHAP global — mean |SHAP| (top 3)</th>
+              <th>SHAP local — contributions signées</th>
+              <th>LIME local — poids signés</th>
+              <th>Prédiction / repères</th>
+            </tr>
+          </thead>
+          <tbody>
+            {families.map(([familyName, family]) => {
+              const shapLocal = family.shap?.localExplanations?.find(
+                (item) => item.instanceId === selectedId,
+              );
+              const limeLocal = family.lime?.localExplanations?.find(
+                (item) => item.instanceId === selectedId,
+              );
+              return (
+                <tr key={familyName}>
+                  <td className="ar-st__mono">{familyName}</td>
+                  <td>
+                    {topFeatures(
+                      (family.shap?.globalImportance || []).map((item) => ({
+                        feature: item.feature,
+                        importance: item.importance,
+                      })),
+                      3,
+                    )
+                      .map((item) => `${item.feature} (${xaiNum(item.importance)})`)
+                      .join(' · ')}
+                  </td>
+                  <td>{contributionList(shapLocal?.contributions)}</td>
+                  <td>{contributionList(limeLocal?.contributions)}</td>
+                  <td className="ar-st__num">
+                    prédiction {xaiNum(shapLocal?.prediction)} · base SHAP{' '}
+                    {xaiNum(shapLocal?.baseValue)} · intercept LIME{' '}
+                    {xaiNum(limeLocal?.intercept)} · R² LIME {xaiNum(limeLocal?.r2)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function XaiCard({ xai }) {
   const conventional = xai.conventional || [];
   const islamicBanks = xai.islamic?.banks || [];
+  const [selectedInstances, setSelectedInstances] = useState({});
+  const selectInstance = (targetName, instanceId) => {
+    setSelectedInstances((current) => ({ ...current, [targetName]: instanceId }));
+  };
   return (
     <div className="ar-ps__card">
-      <h2>Explication du modèle (XAI figé — niveau 1 global)</h2>
+      <h2>Explication du modèle (XAI figé — global + local SHAP/LIME)</h2>
       <p className="ar-st__hint">
         Statut <span className="ar-st__mono">{xai.status}</span> · calculé par le labo le{' '}
         2026-12-06 (scope F) · niveau <span className="ar-st__mono">{xai.level}</span>.
         Coefficients bruts ridge/lasso (échelle brute, importance = |coef| × écart-type des
-        features d’entraînement) et importances Gini/gain des ensembles d’arbres, produits à
-        partir des mêmes exécutions d’entraînement déterministes que la grille de stress.
-        Aucun SHAP, aucune explication locale, aucun calcul à la requête :{' '}
+        features d’entraînement), importances Gini/gain des ensembles d’arbres, SHAP
+        (mean |SHAP| global + valeurs locales) et LIME (poids locaux), produits à partir des
+        mêmes exécutions d’entraînement déterministes que la grille de stress. Aucun calcul à
+        la requête :{' '}
         <span className="ar-st__mono">{xai.provenance?.computedAtLab || '—'}</span>.
       </p>
 
@@ -508,6 +617,11 @@ function XaiCard({ xai }) {
               </tbody>
             </table>
           </div>
+          <PostHocXai
+            target={target}
+            instanceId={selectedInstances[target.target]}
+            onSelectInstance={selectInstance}
+          />
         </div>
       ))}
 
@@ -571,9 +685,25 @@ function XaiCard({ xai }) {
           </dd>
         </div>
         <div>
-          <dt>Sans SHAP</dt>
+          <dt>SHAP figé</dt>
           <dd>
-            <BoolChip value={xai.provenance?.noShap === true} yes="Oui" no="Non" />
+            <BoolChip value={xai.provenance?.hasShap === true} yes="Oui" no="Non" />
+          </dd>
+        </div>
+        <div>
+          <dt>LIME figé</dt>
+          <dd>
+            <BoolChip value={xai.provenance?.hasLime === true} yes="Oui" no="Non" />
+          </dd>
+        </div>
+        <div>
+          <dt>Explications locales figées</dt>
+          <dd>
+            <BoolChip
+              value={xai.provenance?.hasLocalExplanations === true}
+              yes="Oui"
+              no="Non"
+            />
           </dd>
         </div>
         <div>

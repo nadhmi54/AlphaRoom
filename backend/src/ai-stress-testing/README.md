@@ -3,8 +3,8 @@
 Expose à l'interface Game Master le catalogue de l'UX AI Stress Testing, le
 snapshot des résultats du labo Phase 2B (scopes A, B, C du 2026-12-05), la
 grille de stress figée du scope E (calculée par le labo le 2026-12-06) et les
-explications XAI globales figées du scope F (calculées par le labo le
-2026-12-06). Le module **ne calcule rien** : il sert des constantes figées
+explications XAI globales et locales (SHAP/LIME) figées du scope F (calculées
+par le labo le 2026-12-06). Le module **ne calcule rien** : il sert des constantes figées
 produites en mémoire par le labo Python
 (`stress_testing_data_preparation/phase_2b`). Aucune prédiction, aucun
 ré-entraînement, aucune lecture de fichier.
@@ -26,7 +26,7 @@ Préfixe global : `/api`.
 | GET | `/api/ai-stress-testing/calibration` | Scope B : les 7 coefficients OLS-logit estimés sur BASE_2024 (opt-in, en mémoire) |
 | GET | `/api/ai-stress-testing/training` | Scope C : métriques des 5 familles sur 32 banques de test (bank_holdout, seed 20261205), réconciliation M7-D `MATCH` |
 | GET | `/api/ai-stress-testing/grid` | Scope E : grille figée de **46 scénarios** (45 conventionnels = 15 sous-ensembles de variables macro × 3 niveaux, + 1 scénario islamique `s6`), **7 cibles × 7 entrées** agrégées moyenne/médiane par cible ; chaque scénario porte en plus les prédictions par banque — 64 LEI réels (conventional) et **3 banques islamiques réelles ALRAJHI/DIB/KFH** (baselines réelles moyenne/médiane par cible là où les données existent, NPL stressé au pic historique S6, cellules modèles `n/d`) |
-| GET | `/api/ai-stress-testing/xai` | Scope F : explications XAI **globales figées** (niveau 1) — 7 cibles conventionnelles × 5 familles × 6 features (coefficients bruts ridge/lasso + importance `\|coef\| × écart-type`, importances Gini/gain des arbres, baselines mean/median avec leur règle, `trainedOn` réel vs synthétique) + règles islamiques réelles 2015–2025 par banque et par cible (`mean/median/yearMin/yearMax/n`, NPL `s6 = {baseline, baselineYear, stressed, peakYear}`) + `modelsNote` ; aucun SHAP, aucune explication locale, aucun calcul à la requête (`noLiveInference: true`, `modelsIdenticalToGrid: true`) |
+| GET | `/api/ai-stress-testing/xai` | Scope F : explications XAI **globales et locales figées** (`level: 'global_and_local'`) — 7 cibles conventionnelles × 5 familles × 6 features (coefficients bruts ridge/lasso + importance `\|coef\| × écart-type`, importances Gini/gain des arbres, baselines mean/median avec leur règle, `trainedOn` réel vs synthétique) ; pour chaque famille, `shap` (base value, importance globale `mean(\|SHAP\|)` sur le train, explications locales de toutes les instances de test complètes : 32 pour `stage3_share_total`, 12 pour chacune des 6 cibles M8-B) et `lime` (poids locaux signés + intercept, prédiction locale et R² pour les mêmes instances, graine 20261206, `num_samples: 500`) ; + règles islamiques réelles 2015–2025 par banque et par cible (`mean/median/yearMin/yearMax/n`, NPL `s6 = {baseline, baselineYear, stressed, peakYear}`) + `modelsNote` ; aucun calcul à la requête (`hasShap: true`, `hasLime: true`, `hasLocalExplanations: true`, `noLiveInference: true`, `modelsIdenticalToGrid: true`, versions `shap 0.54.1` / `lime 0.2.0.1`) |
 
 ## Snapshot et gouvernance
 
@@ -74,7 +74,9 @@ exige une nouvelle exécution du labo puis une édition explicite de
   la grille figée côté client.
 - Le bloc « Pourquoi ce résultat ? » (Simulateur) et la section « Explication
   du modèle (XAI figé) » (Labo IA) relisent le snapshot XAI figé du scope F :
-  même mécanique que la grille, aucune explication calculée à la requête ;
+  même mécanique que la grille, aucune explication calculée à la requête. Le
+  Labo IA affiche en plus les explications locales SHAP et LIME figées pour
+  toutes les instances de test complètes (sélecteur d'instance par cible) ;
   pour les 3 banques islamiques, seules les règles réelles (baselines
   2015–2025 et pic NPL S6 avec son année historique) sont expliquées, les 5
   familles de modèles restant `n/d` (`min_train_rows = 5`).

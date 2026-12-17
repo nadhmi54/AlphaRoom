@@ -232,11 +232,13 @@ export interface StressGridResponse {
 }
 
 /**
- * Scope F — explications XAI globales figées (niveau 1) + règles islamiques.
+ * Scope F — explications XAI globales et locales figées (niveau 1 + SHAP/LIME)
+ * + règles islamiques.
  *
  * Calculées au labo à partir des mêmes entraînements déterministes que la
- * grille (scope E), puis figées dans le snapshot. Aucun SHAP, aucune
- * explication locale, aucune inférence live : le backend ne calcule rien.
+ * grille (scope E), puis figées dans le snapshot. Les valeurs SHAP/LIME sont
+ * précalculées pour toutes les instances de test complètes ; aucune inférence
+ * live : le backend ne calcule rien.
  */
 export interface XaiFeatureExplanation {
   feature: string;
@@ -245,11 +247,62 @@ export interface XaiFeatureExplanation {
   direction: 'positive' | 'negative' | 'zero' | null;
 }
 
+export interface XaiFeatureValue {
+  feature: string;
+  value: number;
+}
+
+export interface XaiFeatureImportance {
+  feature: string;
+  importance: number;
+}
+
+export interface XaiContribution {
+  feature: string;
+  value: number;
+}
+
+export interface XaiShapLocalExplanation {
+  instanceId: string;
+  bankId: string;
+  period: string;
+  features: XaiFeatureValue[];
+  prediction: number;
+  baseValue: number;
+  contributions: XaiContribution[];
+}
+
+export interface XaiLimeLocalExplanation {
+  instanceId: string;
+  bankId: string;
+  period: string;
+  features: XaiFeatureValue[];
+  prediction: number;
+  intercept: number;
+  localPrediction: number;
+  r2: number;
+  contributions: XaiContribution[];
+}
+
+export interface XaiShapExplanation {
+  method: string;
+  baseValue: number;
+  globalImportance: XaiFeatureImportance[];
+  localExplanations: XaiShapLocalExplanation[];
+}
+
+export interface XaiLimeExplanation {
+  method: string;
+  localExplanations: XaiLimeLocalExplanation[];
+}
+
 export interface XaiFamilyExplanation {
   kind: 'linear' | 'tree_ensemble';
   method: string;
   intercept: number | null;
   features: XaiFeatureExplanation[];
+  shap: XaiShapExplanation;
+  lime: XaiLimeExplanation;
 }
 
 export interface XaiBaselineExplanation {
@@ -291,7 +344,7 @@ export interface XaiIslamicBankRule {
 export interface XaiResponse {
   status: 'SCOPE_F_XAI_FROZEN';
   stamp: string;
-  level: 'global';
+  level: 'global_and_local';
   snapshot: SnapshotMeta;
   modelFeatures: string[];
   conventional: XaiConventionalTarget[];
@@ -304,8 +357,14 @@ export interface XaiResponse {
     mechanism: string;
     computedAtLab: string;
     modelsIdenticalToGrid: true;
-    noShap: true;
-    noLocalExplanations: true;
+    hasShap: true;
+    hasLime: true;
+    hasLocalExplanations: true;
+    shapVersion: string;
+    limeVersion: string;
+    shapSeed: number;
+    limeSeed: number;
+    limeNumSamples: number;
     noLiveInference: true;
     noTuning: true;
     noSelection: true;
