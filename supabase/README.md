@@ -44,6 +44,18 @@ C'est exactement l'équivalent d'un
 | `20261024130000` | `trading_history_indexes` | appliquée (rattrapée le 25/10) |
 | `20261025120000` | `schema_integrity` | appliquée |
 | `20261025140000` | `order_book` | appliquée (rattrapée le 25/10) |
+| `20261026100000` | `market_ticks` | appliquée |
+| `20261026120000` | `position_protections` | appliquée |
+| `20261029120000` | `performance_snapshots` | appliquée |
+| `20261031000000` | `game_room` | appliquée |
+| `20261101000000` | `game_room_config` | appliquée |
+| `20261101100000` | `ai_reports` | appliquée |
+| `20261102100000` | `game_run_archives` | appliquée |
+| `20261108000000` | `academy_content` | appliquée |
+| `20261108010000` | `academy_user_results` | appliquée |
+| `20261108120000` | `ai_conversations` | appliquée |
+| `20261109000000` | `academy_quiz_attempts` | appliquée |
+| `20261206120000` | `performance_intraday_values` | appliquée |
 
 `20261025120000_schema_integrity.sql` rattrape l'écart entre le schéma réel et
 les migrations : clés étrangères (`profiles` → `auth.users`, `trading_*` →

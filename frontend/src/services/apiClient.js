@@ -2,10 +2,12 @@ import { API_URL } from '../config/env.js';
 import { supabase } from '../config/supabaseClient.js';
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    // Code métier stable renvoyé par certains modules (ex. Stress Testing).
+    this.code = code;
   }
 }
 
@@ -49,7 +51,7 @@ export async function apiFetch(path, { method = 'GET', body, query } = {}) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = Array.isArray(data?.message) ? data.message.join(' ') : data?.message;
-    throw new ApiError(response.status, message || `Erreur ${response.status}`);
+    throw new ApiError(response.status, message || `Erreur ${response.status}`, data?.code ?? null);
   }
   return data;
 }
