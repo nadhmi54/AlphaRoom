@@ -582,6 +582,8 @@ describe('AiStressTestingService', () => {
     expect(xai.provenance.hasShap).toBe(true);
     expect(xai.provenance.hasLime).toBe(true);
     expect(xai.provenance.hasLocalExplanations).toBe(true);
+    expect(xai.provenance.conventionalLocalBanks).toBe(64);
+    expect(xai.provenance.islamicLocalBanks).toBe(11);
     expect(xai.provenance.noLiveInference).toBe(true);
     expect(xai.provenance.noTuning).toBe(true);
     expect(xai.provenance.noSelection).toBe(true);
@@ -597,6 +599,8 @@ describe('AiStressTestingService', () => {
     expect(xai.provenance.computedAtLab).toContain('2026-12-06');
     expect(xai.provenance.mechanism).toContain('SHAP');
     expect(xai.provenance.mechanism).toContain('LIME');
+    expect(xai.provenance.mechanism).toContain('64 real conventional banks');
+    expect(xai.provenance.mechanism).toContain('11 real islamic banks');
     expect(xai.provenance.mechanism).toContain('No computation at request time');
     expect(xai.snapshot.backendNeverComputes).toBe(true);
     expect(xai.snapshot.authorizedScopes).toContain('SCOPE_F');
@@ -651,13 +655,78 @@ describe('AiStressTestingService', () => {
         }
       }
     }
-    const stage3 = xai.conventional[0];
-    expect(
-      stage3.families.ridge.shap.localExplanations.length,
-    ).toBe(32);
-    for (const target of xai.conventional.slice(1)) {
+    const expectedConventionalBanks = [
+      ...new Set(
+        xai.conventional[0].families.ridge.shap.localExplanations.map(
+          (item) => item.bankId,
+        ),
+      ),
+    ].sort();
+    expect(expectedConventionalBanks).toHaveLength(64);
+    for (const target of xai.conventional) {
       for (const family of Object.values(target.families)) {
-        expect(family.lime.localExplanations).toHaveLength(12);
+        expect(family.shap.localExplanations).toHaveLength(64);
+        expect(family.lime.localExplanations).toHaveLength(64);
+        expect(
+          [
+            ...new Set(
+              family.shap.localExplanations.map((item) => item.bankId),
+            ),
+          ].sort(),
+        ).toEqual(expectedConventionalBanks);
+      }
+    }
+  });
+
+  it('porte les SHAP et LIME locaux des 11 banques islamiques', () => {
+    const xai = service.getXaiExplanations();
+    const features = [
+      'gdp_growth',
+      'unemployment_rate',
+      'real_estate_growth',
+      'long_term_rate',
+      'log_total_exposure',
+      'irb_share',
+    ];
+    expect(xai.islamic.targets.map((t) => t.target)).toEqual(GRID_TARGET_NAMES);
+    const expectedBanks = xai.islamic.banks.map((b) => b.bankId).sort();
+    expect(expectedBanks).toHaveLength(11);
+    for (const target of xai.islamic.targets) {
+      expect(target.trainedOn).toContain('pooled islamic panel');
+      expect(Object.keys(target.families).sort()).toEqual([
+        'gradient_boosting',
+        'lasso',
+        'random_forest',
+        'ridge',
+        'xgboost',
+      ]);
+      for (const family of Object.values(target.families)) {
+        expect(family.shap.method).toContain('SHAP');
+        expect(family.lime.method).toContain('LIME');
+        expect(family.shap.globalImportance.map((f) => f.feature)).toEqual(
+          features,
+        );
+        expect(family.shap.localExplanations).toHaveLength(11);
+        expect(family.lime.localExplanations).toHaveLength(11);
+        expect(
+          [
+            ...new Set(
+              family.shap.localExplanations.map((item) => item.bankId),
+            ),
+          ].sort(),
+        ).toEqual(expectedBanks);
+        for (let i = 0; i < 11; i += 1) {
+          const shapLocal = family.shap.localExplanations[i];
+          const limeLocal = family.lime.localExplanations[i];
+          expect(limeLocal.instanceId).toBe(shapLocal.instanceId);
+          expect(shapLocal.features.map((f) => f.feature)).toEqual(features);
+          const reconstructed =
+            shapLocal.baseValue +
+            shapLocal.contributions.reduce((sum, f) => sum + f.value, 0);
+          expect(reconstructed).toBeCloseTo(shapLocal.prediction, 3);
+          expect(limeLocal.r2).toBeGreaterThanOrEqual(0);
+          expect(limeLocal.r2).toBeLessThanOrEqual(1);
+        }
       }
     }
   });
@@ -667,11 +736,15 @@ describe('AiStressTestingService', () => {
     first.conventional[0].families.ridge.features[0].importance = -999;
     first.conventional.pop();
     first.islamic.banks[0].targets[1].s6!.stressed = -1;
+    first.islamic.targets[0].families.ridge.features[0].importance = -888;
     const second = service.getXaiExplanations();
     expect(second.conventional).toHaveLength(7);
     expect(
       second.conventional[0].families.ridge.features[0].importance,
     ).not.toBe(-999);
     expect(second.islamic.banks[0].targets[1].s6!.stressed).toBe(0.95);
+    expect(
+      second.islamic.targets[0].families.ridge.features[0].importance,
+    ).not.toBe(-888);
   });
 });

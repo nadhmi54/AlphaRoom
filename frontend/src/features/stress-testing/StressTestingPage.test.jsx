@@ -941,8 +941,14 @@ const AI_XAI = {
   ],
   islamic: {
     modelsNote:
-      'The 5 model families are trained on the pooled real islamic panel ISLAMIC-REAL-2015-2025 (11 banks x 2015-2025, bank_holdout 8/3, min_train_rows=5, seed 20261206, authorized 2026-12-06). This XAI section shows the real 2015-2025 mean/median statistics per bank and per target plus the NPL S6 historical peak rule (BANK-14); it carries no per-bank model coefficients.',
+      'The 5 model families are trained on the pooled real islamic panel ISLAMIC-REAL-2015-2025 (11 banks x 2015-2025, bank_holdout 8/3, min_train_rows=5, seed 20261206, authorized 2026-12-06). This XAI section presents, per target and family, the same global explanations as the conventional banks (family method, coefficients/importances over the model features), SHAP + LIME local explanations for each of the 11 real islamic banks (latest complete feature year used by the grid: 2025, AE banks 2024), plus the real 2015-2025 mean/median statistics per bank and the NPL S6 historical peak rule (BANK-14).',
     banks: xaiIslamicBanks(),
+    targets: GRID_TARGET_NAMES.map((target) => ({
+      target,
+      trainedOn:
+        'real pooled islamic panel ISLAMIC-REAL-2015-2025 (11 banks x 2015-2025, bank_holdout 8/3, seed 20261206); local instances = latest complete feature year per bank (2025; AE banks 2024)',
+      families: {},
+    })),
   },
   governance: {
     p2bU14_1: 'PENDING',
@@ -953,12 +959,14 @@ const AI_XAI = {
   },
   provenance: {
     mechanism:
-      'Global and local frozen XAI computed at the lab from the same deterministic training runs as the stress grid: ridge/lasso raw coefficients + |coefficient| x std importance, tree families Gini/gain feature importances, baselines = training-bank constants; SHAP (LinearExplainer/TreeExplainer) global mean(|SHAP|) and local values for every complete test instance; LIME (LimeTabularExplainer, deterministic seed) local explanations for the same test instances; islamic = real 2015-2025 rules (mean/median years, NPL S6 peak year). No computation at request time.',
+      'Global and local frozen XAI computed at the lab from the same deterministic training runs as the stress grid: ridge/lasso raw coefficients + |coefficient| x std importance, tree families Gini/gain feature importances, baselines = training-bank constants; SHAP (LinearExplainer/TreeExplainer) global mean(|SHAP|) and local values for every one of the 64 real conventional banks and 11 real islamic banks; LIME (LimeTabularExplainer, deterministic seed) local explanations for the same banks; islamic = pooled real 2015-2025 models with real mean/median rules and NPL S6 peak year (seed 20261206, bank_holdout 8/3, min_train_rows=5). No computation at request time.',
     computedAtLab: 'phase_2b scope_f.py, in memory, 2026-12-06',
     modelsIdenticalToGrid: true,
     hasShap: true,
     hasLime: true,
     hasLocalExplanations: true,
+    conventionalLocalBanks: 64,
+    islamicLocalBanks: 11,
     shapVersion: '0.54.1',
     limeVersion: '0.2.0.1',
     shapSeed: 20261206,
@@ -982,35 +990,92 @@ const POST_HOC_FEATURES = [
   'irb_share',
 ];
 
+for (const target of GRID_TARGET_NAMES.slice(1)) {
+  AI_XAI.conventional.push({
+    target,
+    trainedOn:
+      'synthetic mixed panel SYN-RUN-SCOPE-E-MULTITARGET (24 banks x 2 periods, M8-B PROPOSED targets, bank_holdout 18/6, seed 20261205) — never calibrated on real data',
+    baselines: {
+      mean: {
+        value: 0.02,
+        rule: `Constant = mean of ${target} over the 18 synthetic training banks (SYN-RUN-SCOPE-E-MULTITARGET, bank_holdout 18/6, seed 20261205)`,
+      },
+      median: {
+        value: 0.019,
+        rule: `Constant = median of ${target} over the 18 synthetic training banks (SYN-RUN-SCOPE-E-MULTITARGET, bank_holdout 18/6, seed 20261205)`,
+      },
+    },
+    families: Object.fromEntries(
+      MODEL_ENTRY_NAMES.map((familyName) => {
+        const linear = familyName === 'ridge' || familyName === 'lasso';
+        return [
+          familyName,
+          {
+            kind: linear ? 'linear' : 'tree_ensemble',
+            method: linear
+              ? 'L2-penalized linear coefficients (alpha=1.0, raw scale); importance = |coefficient| x training-feature std'
+              : `Gini feature importances (100 trees, seed 20261205)`,
+            intercept: linear ? -0.01 : null,
+            features: POST_HOC_FEATURES.map((feature, index) => ({
+              feature,
+              coefficient: linear ? 0.0001 * (index + 1) : null,
+              importance: linear ? 0.0002 * (index + 1) : 1 / 6,
+              direction: linear ? 'positive' : null,
+            })),
+          },
+        ];
+      }),
+    ),
+  });
+}
+
+const CONVENTIONAL_XAI_BANKS = Array.from(
+  { length: 64 },
+  (_, index) => `LEI-${String(index + 1).padStart(3, '0')}`,
+);
+const ISLAMIC_XAI_BANK_IDS = ISLAMIC_BANK_FIXTURES.map((bank) => bank.bankId).sort();
+
+const xaiPeriodForBank = (bankId) =>
+  ['ADIB', 'DIB', 'SIB'].includes(bankId) ? '2024' : '2025';
+
+function localFeatures(index) {
+  return POST_HOC_FEATURES.map((feature) => ({ feature, value: index }));
+}
+
+function localShap(instanceId, bankId, period, sign) {
+  return {
+    instanceId,
+    bankId,
+    period,
+    features: localFeatures(1),
+    prediction: 0.0254,
+    baseValue: 0.0145,
+    contributions: POST_HOC_FEATURES.map((feature, index) => ({
+      feature,
+      value: sign * (index + 1) * 0.001,
+    })),
+  };
+}
+
+function localLime(instanceId, bankId, period, sign) {
+  return {
+    instanceId,
+    bankId,
+    period,
+    features: localFeatures(1),
+    prediction: 0.0254,
+    intercept: 0.0145,
+    localPrediction: 0.0254,
+    r2: 0.91,
+    contributions: POST_HOC_FEATURES.map((feature, index) => ({
+      feature,
+      value: sign * (index + 1) * 0.001,
+    })),
+  };
+}
+
 for (const target of AI_XAI.conventional) {
   for (const family of Object.values(target.families)) {
-    const features = (index) => POST_HOC_FEATURES.map((feature) => ({ feature, value: index }));
-    const shapLocal = (instanceId, bankId, sign) => ({
-      instanceId,
-      bankId,
-      period: '2024',
-      features: features(1),
-      prediction: 0.0254,
-      baseValue: 0.0145,
-      contributions: POST_HOC_FEATURES.map((feature, index) => ({
-        feature,
-        value: sign * (index + 1) * 0.001,
-      })),
-    });
-    const limeLocal = (instanceId, bankId, sign) => ({
-      instanceId,
-      bankId,
-      period: '2024',
-      features: features(1),
-      prediction: 0.0254,
-      intercept: 0.0145,
-      localPrediction: 0.0254,
-      r2: 0.91,
-      contributions: POST_HOC_FEATURES.map((feature, index) => ({
-        feature,
-        value: sign * (index + 1) * 0.001,
-      })),
-    });
     family.shap = {
       method: 'SHAP TreeExplainer; global = mean(|SHAP|) over the complete training rows',
       baseValue: 0.0145,
@@ -1018,18 +1083,67 @@ for (const target of AI_XAI.conventional) {
         feature,
         importance: (index + 1) * 0.001,
       })),
-      localExplanations: [
-        shapLocal('BANK-A:2024', 'BANK-A', 1),
-        shapLocal('BANK-B:2024', 'BANK-B', -1),
-      ],
+      localExplanations: CONVENTIONAL_XAI_BANKS.map((bankId, index) =>
+        localShap(`${bankId}:2024`, bankId, '2024', index % 2 === 0 ? 1 : -1),
+      ),
     };
     family.lime = {
       method:
         'LIME LimeTabularExplainer (regression, discretize_continuous=False, random_state=20261206, num_samples=500, num_features=6)',
-      localExplanations: [
-        limeLocal('BANK-A:2024', 'BANK-A', 1),
-        limeLocal('BANK-B:2024', 'BANK-B', -1),
-      ],
+      localExplanations: CONVENTIONAL_XAI_BANKS.map((bankId, index) =>
+        localLime(`${bankId}:2024`, bankId, '2024', index % 2 === 0 ? 1 : -1),
+      ),
+    };
+  }
+}
+
+for (const target of AI_XAI.islamic.targets) {
+  for (const familyName of MODEL_ENTRY_NAMES) {
+    const linear = familyName === 'ridge' || familyName === 'lasso';
+    const features = POST_HOC_FEATURES.map((feature, index) => ({
+      feature,
+      coefficient: linear ? 0.001 * (index + 1) : null,
+      importance: linear ? 0.002 * (index + 1) : 1 / 6,
+      direction: linear ? 'positive' : null,
+    }));
+    target.families[familyName] = {
+      kind: linear ? 'linear' : 'tree_ensemble',
+      method: linear
+        ? 'L2-penalized linear coefficients (alpha=1.0, raw scale); importance = |coefficient| x training-feature std'
+        : `Gini feature importances (100 trees, seed 20261206)`,
+      intercept: linear ? -0.01 : null,
+      features,
+      shap: {
+        method:
+          'SHAP TreeExplainer; global = mean(|SHAP|) over the complete training rows',
+        baseValue: 0.0145,
+        globalImportance: POST_HOC_FEATURES.map((feature, index) => ({
+          feature,
+          importance: (index + 1) * 0.001,
+        })),
+        localExplanations: ISLAMIC_XAI_BANK_IDS.map((bankId, index) => {
+          const period = xaiPeriodForBank(bankId);
+          return localShap(
+            `${bankId}:${period}`,
+            bankId,
+            period,
+            index % 2 === 0 ? 1 : -1,
+          );
+        }),
+      },
+      lime: {
+        method:
+          'LIME LimeTabularExplainer (regression, discretize_continuous=False, random_state=20261206, num_samples=500, num_features=6)',
+        localExplanations: ISLAMIC_XAI_BANK_IDS.map((bankId, index) => {
+          const period = xaiPeriodForBank(bankId);
+          return localLime(
+            `${bankId}:${period}`,
+            bankId,
+            period,
+            index % 2 === 0 ? 1 : -1,
+          );
+        }),
+      },
     };
   }
 }
@@ -1273,9 +1387,18 @@ describe('StressTestingPage', () => {
     expect(screen.getByText(/gdp_growth \(\+0\.0034\)/)).toBeInTheDocument();
     expect(screen.getAllByText(/log_total_exposure \(\+0\.0020\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/32 real training banks/).length).toBeGreaterThan(0);
-    expect(screen.getByText('SHAP & LIME — explications locales figées')).toBeInTheDocument();
+    expect(screen.getAllByText('SHAP & LIME — explications locales figées').length)
+      .toBeGreaterThan(0);
     expect(screen.getByLabelText('Instance locale stage3_share_total')).toHaveValue(
-      'BANK-A:2024',
+      'LEI-001:2024',
+    );
+    expect(
+      screen.getByText(
+        'Modèles islamiques — explications globales et locales SHAP/LIME (11 banques réelles)',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Instance locale islamique stage3_share_total')).toHaveValue(
+      'ADIB:2024',
     );
     expect(screen.getAllByText(/gdp_growth \(\+0\.0010\)/).length).toBeGreaterThan(0);
     expect(screen.getByText('SHAP figé')).toBeInTheDocument();
@@ -1285,7 +1408,7 @@ describe('StressTestingPage', () => {
 
     // Colonne « Lecture (chiffres figés) » : une phrase par famille avec le
     // coefficient signé (linéaires) ou l'importance (arbres), chiffres figés.
-    expect(screen.getByText('Lecture (chiffres figés)')).toBeInTheDocument();
+    expect(screen.getAllByText('Lecture (chiffres figés)').length).toBeGreaterThan(0);
     expect(
       screen.getByText(
         /coefficient de gdp_growth = \+0\.0012 — quand GDP growth monte, stage3_share_total monte aussi\./,
@@ -1300,7 +1423,7 @@ describe('StressTestingPage', () => {
     expect(
       screen.getAllByText(/pas de coefficient signé : les arbres donnent un poids, pas un sens\./)
         .length,
-    ).toBe(3);
+    ).toBeGreaterThanOrEqual(3);
 
     expect(getAiStressCatalog).toHaveBeenCalledTimes(1);
     expect(getAiStressComparison).toHaveBeenCalledTimes(1);
@@ -1355,6 +1478,13 @@ describe('StressTestingPage', () => {
     expect(screen.getByText(/X choquées au niveau choisi/)).toBeInTheDocument();
     expect(screen.getByText(/gdp_growth \(\+0\.0034\)/)).toBeInTheDocument();
     expect(screen.getByText(/Les 6 autres cibles \(M8-B PROPOSED\)/)).toBeInTheDocument();
+    // Explications locales SHAP/LIME figées de la banque sélectionnée (64 banques).
+    expect(screen.getByText(/SHAP & LIME locaux — LEI-003 \(2024\)/)).toBeInTheDocument();
+    const localTargetSelect = screen.getByLabelText('Cible expliquée localement');
+    expect(localTargetSelect).toHaveValue('stage3_share_total');
+    expect(screen.getAllByText(/gdp_growth \(\+0\.0010\)/).length).toBeGreaterThan(0);
+    fireEvent.change(localTargetSelect, { target: { value: 'npl_ratio' } });
+    expect(localTargetSelect).toHaveValue('npl_ratio');
     // Colonne « Lecture (chiffres figés) » : phrase par famille, coefficient
     // signé pour les linéaires, importance pour les ensembles d'arbres.
     expect(screen.getByText('Lecture (chiffres figés)')).toBeInTheDocument();
@@ -1402,6 +1532,11 @@ describe('StressTestingPage', () => {
     // NPL pic S6 d'ALRAJHI dans la matrice de la banque ; plus de bloc agrégé.
     expect(screen.getAllByText(/0\.950000/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Agrégats de la catégorie/)).not.toBeInTheDocument();
+    // Explications locales SHAP/LIME figées de la banque islamique sélectionnée.
+    expect(screen.getByText(/SHAP & LIME locaux — ALRAJHI \(2025\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Cible expliquée localement')).toHaveValue(
+      'stage3_share_total',
+    );
 
     expect(getAiStressGrid).toHaveBeenCalledTimes(1);
     expect(getAiStressCatalog).toHaveBeenCalledTimes(1);
@@ -1449,6 +1584,13 @@ describe('StressTestingPage', () => {
     expect(screen.getByText(/pooled real islamic panel/)).toBeInTheDocument();
     expect(screen.getByText(/2\.650000 \(2025\) → 6\.520000 \(pic 2021\)/)).toBeInTheDocument();
     expect(screen.getByText('n/d (aucune donnée)')).toBeInTheDocument();
+    // Explications locales SHAP/LIME figées de DIB (11 banques islamiques).
+    expect(screen.getByText(/SHAP & LIME locaux — DIB \(2024\)/)).toBeInTheDocument();
+    const dibLocalTarget = screen.getByLabelText('Cible expliquée localement');
+    expect(dibLocalTarget).toHaveValue('stage3_share_total');
+    fireEvent.change(dibLocalTarget, { target: { value: 'npl_ratio' } });
+    expect(dibLocalTarget).toHaveValue('npl_ratio');
+    expect(screen.getByText(/SHAP & LIME locaux — DIB \(2024\)/)).toBeInTheDocument();
 
     expect(getAiStressXai).toHaveBeenCalledTimes(1);
   }, 15000);

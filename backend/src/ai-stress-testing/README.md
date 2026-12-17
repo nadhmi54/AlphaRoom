@@ -25,8 +25,8 @@ Préfixe global : `/api`.
 | GET | `/api/ai-stress-testing/comparison` | Scope A : comparaison distributionnelle synthétique vs réel (F-02), deltas signés, par période |
 | GET | `/api/ai-stress-testing/calibration` | Scope B : les 7 coefficients OLS-logit estimés sur BASE_2024 (opt-in, en mémoire) |
 | GET | `/api/ai-stress-testing/training` | Scope C : métriques des 5 familles sur 32 banques de test (bank_holdout, seed 20261205), réconciliation M7-D `MATCH` |
-| GET | `/api/ai-stress-testing/grid` | Scope E : grille figée de **46 scénarios** (45 conventionnels = 15 sous-ensembles de variables macro × 3 niveaux, + 1 scénario islamique `s6`), **7 cibles × 7 entrées** agrégées moyenne/médiane par cible ; chaque scénario porte en plus les prédictions par banque — 64 LEI réels (conventional) et **3 banques islamiques réelles ALRAJHI/DIB/KFH** (baselines réelles moyenne/médiane par cible là où les données existent, NPL stressé au pic historique S6, cellules modèles `n/d`) |
-| GET | `/api/ai-stress-testing/xai` | Scope F : explications XAI **globales et locales figées** (`level: 'global_and_local'`) — 7 cibles conventionnelles × 5 familles × 6 features (coefficients bruts ridge/lasso + importance `\|coef\| × écart-type`, importances Gini/gain des arbres, baselines mean/median avec leur règle, `trainedOn` réel vs synthétique) ; pour chaque famille, `shap` (base value, importance globale `mean(\|SHAP\|)` sur le train, explications locales de toutes les instances de test complètes : 32 pour `stage3_share_total`, 12 pour chacune des 6 cibles M8-B) et `lime` (poids locaux signés + intercept, prédiction locale et R² pour les mêmes instances, graine 20261206, `num_samples: 500`) ; + règles islamiques réelles 2015–2025 par banque et par cible (`mean/median/yearMin/yearMax/n`, NPL `s6 = {baseline, baselineYear, stressed, peakYear}`) + `modelsNote` ; aucun calcul à la requête (`hasShap: true`, `hasLime: true`, `hasLocalExplanations: true`, `noLiveInference: true`, `modelsIdenticalToGrid: true`, versions `shap 0.54.1` / `lime 0.2.0.1`) |
+| GET | `/api/ai-stress-testing/grid` | Scope E : grille figée de **46 scénarios** (45 conventionnels = 15 sous-ensembles de variables macro × 3 niveaux, + 1 scénario islamique `s6`), **7 cibles × 7 entrées** agrégées moyenne/médiane par cible ; chaque scénario porte en plus les prédictions par banque — 64 LEI réels (conventional) et **11 banques islamiques réelles** ALRAJHI/DIB/KFH + ALINMA/ALBILAD/ADIB/SIB/BOUBYAN/QIB/MASRAF/ALBARAKA (baselines réelles moyenne/médiane par cible quand disponibles, NPL stressé au pic historique S6, prédictions finies des 5 familles entraînées sur le panneau poolé réel 2015–2025) |
+| GET | `/api/ai-stress-testing/xai` | Scope F : explications XAI **globales et locales figées** (`level: 'global_and_local'`) — 7 cibles conventionnelles × 5 familles × 6 features (coefficients bruts ridge/lasso + importance `\|coef\| × écart-type`, importances Gini/gain des arbres, baselines mean/median avec leur règle, `trainedOn` réel vs synthétique) ; pour chaque famille, `shap` (base value, importance globale `mean(\|SHAP\|)` sur le train, explications locales des **64 banques conventionnelles réelles**) et `lime` (poids locaux signés + intercept, prédiction locale et R² pour les mêmes 64 banques, graine 20261206, `num_samples: 500`) ; cibles islamiques `islamic.targets` : 7 cibles × 5 familles avec les mêmes explications globales et SHAP/LIME locaux pour les **11 banques islamiques réelles** (dernière année complète par banque : 2025, banques AE 2024) ; + règles islamiques réelles 2015–2025 par banque et par cible (`mean/median/yearMin/yearMax/n`, NPL `s6 = {baseline, baselineYear, stressed, peakYear}`) + `modelsNote` ; aucun calcul à la requête (`hasShap: true`, `hasLime: true`, `hasLocalExplanations: true`, `conventionalLocalBanks: 64`, `islamicLocalBanks: 11`, `noLiveInference: true`, `modelsIdenticalToGrid: true`, versions `shap 0.54.1` / `lime 0.2.0.1`) |
 
 ## Snapshot et gouvernance
 
@@ -51,12 +51,15 @@ exige une nouvelle exécution du labo puis une édition explicite de
   par construction (statistiques des banques d'entraînement **de chaque
   cible** : 32 banques réelles pour `stage3_share_total`, 18 banques
   synthétiques pour les 6 autres), y compris dans les prédictions par banque ;
-  pour les 3 banques islamiques réelles ce sont les statistiques réelles
+  pour les 11 banques islamiques réelles ce sont les statistiques réelles
   **par banque et par cible** (2015–2025, `n/d` sans données).
 - Les prédictions par banque couvrent les 64 banques conventionnelles
-  réelles (LEI + pays ISO2) **et** les 3 banques islamiques réelles
-  ALRAJHI · SA, DIB · AE, KFH · KW (cellules `null` = `n/d` : les 5 familles
-  de modèles ne sont pas entraînées sur d'aussi petits échantillons).
+  réelles (LEI + pays ISO2) **et** les 11 banques islamiques réelles
+  ALRAJHI · SA, DIB · AE, KFH · KW, ALINMA · SA, ALBILAD · SA, ADIB · AE,
+  SIB · AE, BOUBYAN · KW, QIB · QA, MASRAF · QA, ALBARAKA · BH. Les 5 familles
+  islamiques sont entraînées sur le panneau poolé réel (11 banques × 2015–2025,
+  bank_holdout 8/3, `min_train_rows = 5`) ; seules les baselines moyenne/médiane
+  restent `null` quand la banque n'a pas d'observation réelle pour la cible.
   Le payload figé porte toujours les agrégats par cible (`aggregatedMean` /
   `aggregatedMedian`) et la mention de l'option agrégée islamique calculée
   par le labo, mais **l'interface ne les expose plus** : le bloc « Agrégats
@@ -69,17 +72,22 @@ exige une nouvelle exécution du labo puis une édition explicite de
 - Les 6 cibles autres que `stage3_share_total` sont des constructions M8-B
   PROPOSED entraînées sur le panneau synthétique mixte
   `SYN-RUN-SCOPE-E-MULTITARGET` : **jamais calibrées sur le réel**, étiquetées
-  comme telles dans l'interface (`provenance.syntheticTargets`).
+  comme telles dans l'interface (`provenance.syntheticTargets`). Leurs
+  explications locales SHAP/LIME figées portent sur les features BASE_2024
+  des 64 banques conventionnelles réelles, avec le pipeline et les modèles
+  synthétiques figés de la grille.
 - Le bouton « Prédire » de l'interface ne déclenche aucun calcul : il filtre
   la grille figée côté client.
 - Le bloc « Pourquoi ce résultat ? » (Simulateur) et la section « Explication
   du modèle (XAI figé) » (Labo IA) relisent le snapshot XAI figé du scope F :
-  même mécanique que la grille, aucune explication calculée à la requête. Le
-  Labo IA affiche en plus les explications locales SHAP et LIME figées pour
-  toutes les instances de test complètes (sélecteur d'instance par cible) ;
-  pour les 3 banques islamiques, seules les règles réelles (baselines
-  2015–2025 et pic NPL S6 avec son année historique) sont expliquées, les 5
-  familles de modèles restant `n/d` (`min_train_rows = 5`).
+  même mécanique que la grille, aucune explication calculée à la requête.
+  Le Simulateur affiche, pour la banque sélectionnée (64 conventionnelles ou
+  11 islamiques), les explications locales SHAP et LIME figées par cible et
+  par famille, en plus des explications globales conventionnelles et des
+  règles réelles islamiques. Le Labo IA affiche les explications locales SHAP
+  et LIME figées pour les 64 banques conventionnelles et, via
+  `islamic.targets`, pour les 11 banques islamiques (sélecteur d'instance par
+  cible et par catégorie).
 - Les 4 niveaux d'intensité de la maquette initiale (Low/Medium/High/Severe)
   sont réduits aux **3 niveaux validés** (Low/Medium/Severe) pour le
   conventionnel ; le niveau `High` n'existe pas. Le niveau `s6` n'existe que

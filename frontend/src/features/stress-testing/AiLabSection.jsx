@@ -453,7 +453,7 @@ function contributionList(contributions, count = 6) {
     .join(' · ');
 }
 
-function PostHocXai({ target, instanceId, onSelectInstance }) {
+function PostHocXai({ target, instanceId, onSelectInstance, instanceLabelPrefix = '' }) {
   const families = XAI_FAMILIES.map((name) => [name, target.families?.[name]]).filter(
     ([, family]) => family,
   );
@@ -473,13 +473,14 @@ function PostHocXai({ target, instanceId, onSelectInstance }) {
     <div className="ar-st__posthoc">
       <h4 className="ar-st__subtitle">SHAP &amp; LIME — explications locales figées</h4>
       <p className="ar-st__hint">
-        Toutes les instances de test complètes sont expliquées par SHAP et LIME pour les 5
-        familles. Les valeurs sont figées dans le snapshot, aucun calcul à la requête.
+        Les instances locales figées couvrent les 64 banques conventionnelles réelles (BASE_2024)
+        et les 11 banques islamiques réelles (dernière année complète par banque), pour les 5
+        familles SHAP et LIME. Les valeurs sont figées dans le snapshot, aucun calcul à la requête.
       </p>
       <label>
         Instance locale{' '}
         <select
-          aria-label={`Instance locale ${target.target}`}
+          aria-label={`Instance locale ${instanceLabelPrefix}${target.target}`}
           value={selectedId}
           onChange={(event) => onSelectInstance(target.target, event.target.value)}
         >
@@ -546,6 +547,7 @@ function PostHocXai({ target, instanceId, onSelectInstance }) {
 function XaiCard({ xai }) {
   const conventional = xai.conventional || [];
   const islamicBanks = xai.islamic?.banks || [];
+  const islamicTargets = xai.islamic?.targets || [];
   const [selectedInstances, setSelectedInstances] = useState({});
   const selectInstance = (targetName, instanceId) => {
     setSelectedInstances((current) => ({ ...current, [targetName]: instanceId }));
@@ -559,8 +561,9 @@ function XaiCard({ xai }) {
         Coefficients bruts ridge/lasso (échelle brute, importance = |coef| × écart-type des
         features d’entraînement), importances Gini/gain des ensembles d’arbres, SHAP
         (mean |SHAP| global + valeurs locales) et LIME (poids locaux), produits à partir des
-        mêmes exécutions d’entraînement déterministes que la grille de stress. Aucun calcul à
-        la requête :{' '}
+        mêmes exécutions d’entraînement déterministes que la grille de stress. Les explications
+        locales figées couvrent les 64 banques conventionnelles réelles et les 11 banques
+        islamiques réelles. Aucun calcul à la requête :{' '}
         <span className="ar-st__mono">{xai.provenance?.computedAtLab || '—'}</span>.
       </p>
 
@@ -624,6 +627,69 @@ function XaiCard({ xai }) {
           />
         </div>
       ))}
+
+      {islamicTargets.length > 0 && (
+        <>
+          <h3 className="ar-st__subtitle">
+            Modèles islamiques — explications globales et locales SHAP/LIME (11 banques réelles)
+          </h3>
+          <p className="ar-st__hint">
+            Les 5 familles sont entraînées sur le panneau poolé réel 2015–2025 ; SHAP et LIME
+            locaux figés couvrent les 11 banques islamiques réelles (dernière année complète par
+            banque). Les valeurs sont figées dans le snapshot, aucun calcul à la requête.
+          </p>
+          {islamicTargets.map((target) => (
+            <div key={`islamic-${target.target}`}>
+              <h4 className="ar-st__subtitle">
+                <span className="ar-st__mono">{target.target}</span> — {target.trainedOn}
+              </h4>
+              <div className="ar-st__tablewrap">
+                <table className="ar-st__table">
+                  <thead>
+                    <tr>
+                      <th>Famille</th>
+                      <th>Méthode</th>
+                      <th>Features les plus influentes (importance)</th>
+                      <th>Lecture (chiffres figés)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {XAI_FAMILIES.map((familyName) => {
+                      const family = target.families?.[familyName];
+                      if (!family) return null;
+                      return (
+                        <tr key={familyName}>
+                          <td className="ar-st__mono">{familyName}</td>
+                          <td>{family.method}</td>
+                          <td>
+                            {topFeatures(family.features)
+                              .map(
+                                (feature) =>
+                                  `${feature.feature} (${xaiDirection(feature.direction)}${xaiNum(
+                                    feature.importance,
+                                  )})`,
+                              )
+                              .join(' · ')}
+                          </td>
+                          <td>{xaiFamilySentence(familyName, family, target.target)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <PostHocXai
+                target={target}
+                instanceId={selectedInstances[`islamic:${target.target}`]}
+                onSelectInstance={(targetName, instanceId) =>
+                  selectInstance(`islamic:${targetName}`, instanceId)
+                }
+                instanceLabelPrefix="islamique "
+              />
+            </div>
+          ))}
+        </>
+      )}
 
       <h3 className="ar-st__subtitle">Règles islamiques — baselines réelles 2015–2025 + pic NPL S6</h3>
       <p className="ar-st__hint">{xai.islamic?.modelsNote}</p>
@@ -720,8 +786,8 @@ function XaiCard({ xai }) {
 /**
  * Section 7 — Labo IA (Stage 3). Consultation lecture seule du snapshot
  * Phase 2B : catalogue UX + résultats des scopes A, B, C et explications
- * XAI globales figées du scope F. L'interface n'exécute aucun modèle et
- * ne recalcule aucune valeur.
+ * XAI globales et locales (SHAP/LIME) figées du scope F. L'interface
+ * n'exécute aucun modèle et ne recalcule aucune valeur.
  */
 export default function AiLabSection() {
   const [catalog, setCatalog] = useState(null);

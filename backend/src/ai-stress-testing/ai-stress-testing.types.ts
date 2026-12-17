@@ -5,7 +5,7 @@
  * produits en mémoire par le labo Phase 2B (scopes A, B, C du 2026-12-05 et
  * grille de stress du scope E calculée le 2026-12-06 — 7 cibles × 7 entrées,
  * agrégats par catégorie + prédictions par banque pour les 64 banques
- * réelles conventionnelles et les 24 banques synthétiques islamiques).
+ * réelles conventionnelles et les 11 banques islamiques réelles).
  */
 
 export interface SnapshotMeta {
@@ -237,8 +237,8 @@ export interface StressGridResponse {
  *
  * Calculées au labo à partir des mêmes entraînements déterministes que la
  * grille (scope E), puis figées dans le snapshot. Les valeurs SHAP/LIME sont
- * précalculées pour toutes les instances de test complètes ; aucune inférence
- * live : le backend ne calcule rien.
+ * précalculées pour les 64 banques conventionnelles réelles et les 11 banques
+ * islamiques réelles ; aucune inférence live : le backend ne calcule rien.
  */
 export interface XaiFeatureExplanation {
   feature: string;
@@ -341,6 +341,12 @@ export interface XaiIslamicBankRule {
   targets: XaiIslamicTargetRule[];
 }
 
+export interface XaiIslamicModelTarget {
+  target: string;
+  trainedOn: string;
+  families: Record<string, XaiFamilyExplanation>;
+}
+
 export interface XaiResponse {
   status: 'SCOPE_F_XAI_FROZEN';
   stamp: string;
@@ -351,6 +357,7 @@ export interface XaiResponse {
   islamic: {
     modelsNote: string;
     banks: XaiIslamicBankRule[];
+    targets: XaiIslamicModelTarget[];
   };
   governance: GovernanceFlags;
   provenance: {
@@ -360,6 +367,8 @@ export interface XaiResponse {
     hasShap: true;
     hasLime: true;
     hasLocalExplanations: true;
+    conventionalLocalBanks: number;
+    islamicLocalBanks: number;
     shapVersion: string;
     limeVersion: string;
     shapSeed: number;

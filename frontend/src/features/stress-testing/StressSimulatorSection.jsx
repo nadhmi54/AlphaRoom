@@ -145,6 +145,20 @@ const XAI_FEATURE_LABELS = {
   irb_share: 'Part IRB',
 };
 
+function signedXaiNum(value, digits = 4) {
+  if (value === null || value === undefined) return 'n/d';
+  const number = Number(value);
+  return `${number >= 0 ? '+' : '−'}${Math.abs(number).toFixed(digits)}`;
+}
+
+function xaiContributionList(contributions, count = 6) {
+  return [...(contributions || [])]
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+    .slice(0, count)
+    .map((item) => `${item.feature} (${signedXaiNum(item.value)})`)
+    .join(' · ');
+}
+
 // Phrase de lecture par famille : chiffres repris tels quels du snapshot XAI
 // figé (coefficient signé + sens pour les linéaires, importance pour les
 // arbres) — aucun calcul à la requête.
@@ -172,6 +186,109 @@ function xaiFamilySentence(familyName, family, targetName) {
 }
 
 /**
+ * SHAP & LIME locaux figés pour la banque sélectionnée dans le simulateur :
+ * 64 banques conventionnelles réelles (BASE_2024) ou 11 banques islamiques
+ * réelles (dernière année complète). Aucun calcul : relecture du snapshot.
+ */
+function BankLocalXai({ xai, isIslamic, bankChoice }) {
+  const targets = isIslamic ? xai.islamic?.targets || [] : xai.conventional || [];
+  const targetNames = targets.map((target) => target.target);
+  const [selectedTarget, setSelectedTarget] = useState('stage3_share_total');
+  if (!bankChoice?.bankId || targets.length === 0) return null;
+  const activeTarget = targetNames.includes(selectedTarget)
+    ? selectedTarget
+    : targetNames[0];
+  const target = targets.find((entry) => entry.target === activeTarget) || targets[0];
+  const families = XAI_FAMILIES.map((name) => [name, target.families?.[name]]).filter(
+    ([, family]) => family,
+  );
+  const selectedShap = families
+    .map(([, family]) =>
+      family.shap?.localExplanations?.find((item) => item.bankId === bankChoice.bankId),
+    )
+    .find(Boolean);
+  if (!selectedShap) {
+    return (
+      <div className="ar-ps__card">
+        <h2>SHAP &amp; LIME locaux — {bankChoice.bankId}</h2>
+        <p className="ar-st__hint">
+          Aucune explication locale figée pour cette banque et cette cible dans le snapshot.
+        </p>
+      </div>
+    );
+  }
+  const featureValues = (selectedShap.features || [])
+    .map((item) => `${item.feature}=${num(item.value)}`)
+    .join(' · ');
+
+  return (
+    <div className="ar-ps__card">
+      <h2>
+        SHAP &amp; LIME locaux — {bankChoice.bankId} ({selectedShap.period})
+      </h2>
+      <p className="ar-st__hint">
+        Explications locales figées de la banque sélectionnée pour les 5 familles de modèles :
+        {isIslamic
+          ? ' 11 banques islamiques réelles (dernière année complète par banque), modèles poolés 2015–2025.'
+          : ' 64 banques conventionnelles réelles sur leur instance de référence BASE_2024 (avant choc) ; les 6 cibles M8-B utilisent les modèles synthétiques figés de la grille.'}{' '}
+        Aucun calcul à la requête : relecture du snapshot XAI figé du scope F.
+      </p>
+      <label>
+        Cible expliquée localement{' '}
+        <select
+          aria-label="Cible expliquée localement"
+          value={activeTarget}
+          onChange={(event) => setSelectedTarget(event.target.value)}
+        >
+          {targetNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="ar-st__hint">
+        Valeurs de l’instance : <span className="ar-st__mono">{featureValues || 'n/d'}</span>
+      </p>
+      <div className="ar-st__tablewrap">
+        <table className="ar-st__table">
+          <thead>
+            <tr>
+              <th>Famille</th>
+              <th>SHAP local — contributions signées</th>
+              <th>LIME local — poids signés</th>
+              <th>Prédiction / repères</th>
+            </tr>
+          </thead>
+          <tbody>
+            {families.map(([familyName, family]) => {
+              const shapLocal = family.shap?.localExplanations?.find(
+                (item) => item.bankId === bankChoice.bankId,
+              );
+              const limeLocal = family.lime?.localExplanations?.find(
+                (item) => item.bankId === bankChoice.bankId,
+              );
+              return (
+                <tr key={familyName}>
+                  <td className="ar-st__mono">{familyName}</td>
+                  <td>{xaiContributionList(shapLocal?.contributions)}</td>
+                  <td>{xaiContributionList(limeLocal?.contributions)}</td>
+                  <td className="ar-st__num">
+                    prédiction {num(shapLocal?.prediction)} · base SHAP{' '}
+                    {num(shapLocal?.baseValue)} · intercept LIME {num(limeLocal?.intercept)} · R²
+                    LIME {num(limeLocal?.r2)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Bloc « Pourquoi ce résultat ? » affiché sous les matrices après une
  * prédiction. Conventionnel : explications globales figées du scope F
  * (importances des features des 5 familles pour stage3_share_total + règles
@@ -186,6 +303,7 @@ function WhyThisResult({ xai, isIslamic, bankChoice }) {
   if (!isIslamic) {
     const stage3 = xai.conventional?.find((t) => t.target === 'stage3_share_total');
     return (
+      <>
       <div className="ar-ps__card">
         <h2>Pourquoi ce résultat ? (XAI global figé)</h2>
         <p className="ar-st__hint">
@@ -229,9 +347,12 @@ function WhyThisResult({ xai, isIslamic, bankChoice }) {
           Les 6 autres cibles (M8-B PROPOSED) sont entraînées uniquement sur le panneau
           synthétique <span className="ar-st__mono">SYN-RUN-SCOPE-E-MULTITARGET</span> : leurs
           explications globales complètes sont dans le Labo IA, section « Explication du
-          modèle (XAI figé) ».
+          modèle (XAI figé) », et leurs explications locales SHAP/LIME figées pour cette
+          banque sont affichées ci-dessous (sélecteur de cible).
         </p>
       </div>
+      <BankLocalXai xai={xai} isIslamic={false} bankChoice={bankChoice} />
+      </>
     );
   }
 
@@ -239,6 +360,7 @@ function WhyThisResult({ xai, isIslamic, bankChoice }) {
     (bank) => !bankChoice?.bankId || bank.bankId === bankChoice.bankId,
   );
   return (
+    <>
     <div className="ar-ps__card">
       <h2>Pourquoi ce résultat ? (règles islamiques réelles 2015–2025)</h2>
       <p className="ar-st__hint">{xai.islamic?.modelsNote}</p>
@@ -286,6 +408,8 @@ function WhyThisResult({ xai, isIslamic, bankChoice }) {
         </table>
       </div>
     </div>
+    <BankLocalXai xai={xai} isIslamic bankChoice={bankChoice} />
+    </>
   );
 }
 
@@ -505,8 +629,10 @@ function selectorControls({
  * des 5 familles entraînées sur le panneau poolé réel (11 banques ×
  * 2015–2025) ; cellules n/d seulement quand la banque n'a pas de données
  * pour la cible. Après la prédiction, un bloc « Pourquoi ce résultat ? »
- * (XAI global figé du scope F) explique les importances des features ou
- * les règles islamiques. Aucun modèle n'est exécuté dans l'interface ni
+ * (XAI figé du scope F) explique les importances globales ou les règles
+ * islamiques, puis affiche les explications locales SHAP/LIME figées de la
+ * banque sélectionnée (64 banques conventionnelles ou 11 banques islamiques,
+ * par cible et par famille). Aucun modèle n'est exécuté dans l'interface ni
  * sur le serveur.
  */
 export default function StressSimulatorSection() {
